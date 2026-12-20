@@ -1,3 +1,5 @@
+import type { TripTypeCounts } from '../types';
+
 export const coverageLevels = [
   { min: 0, label: '0%', className: 'bg-gray-50 text-gray-500 border-gray-200' },
   { min: 0, label: '>0–<1%', className: 'bg-rose-100 text-rose-900 border-rose-300' },
@@ -17,11 +19,31 @@ export const getCoverageLevel = (found: number, total: number) => {
   return [...coverageLevels].reverse().find(level => percent >= level.min) ?? coverageLevels[0];
 };
 
-export const getBikeCounts = (bikes: { id: string; count: number }[]) => {
-  const counts = new Map<number, number>();
+export const getBikeCounts = (bikes: ({ id: string; count: number } & TripTypeCounts)[]) => {
+  const counts = new Map<number, { count: number } & TripTypeCounts>();
   bikes.forEach(bike => {
     const id = Number(bike.id.replace(/\D/g, ''));
-    if (id > 0 && Number.isSafeInteger(id)) counts.set(id, (counts.get(id) || 0) + bike.count);
+    if (id > 0 && Number.isSafeInteger(id)) {
+      const current = counts.get(id) ?? { count: 0, mechanical: 0, electric: 0 };
+      counts.set(id, {
+        count: current.count + bike.count,
+        mechanical: current.mechanical + bike.mechanical,
+        electric: current.electric + bike.electric,
+      });
+    }
   });
   return counts;
+};
+
+export const bikeCategories = {
+  unused: { label: 'No utilitzada', className: 'bg-gray-200 text-gray-500' },
+  mechanical: { label: 'Mecànica', className: 'bg-red-600 text-white' },
+  electric: { label: 'Elèctrica', className: 'bg-yellow-400 text-gray-900' },
+  mixed: { label: 'Tipus mixt', className: 'bg-purple-600 text-white' },
+} as const;
+
+export const getBikeCategory = (counts?: TripTypeCounts) => {
+  if (!counts || (!counts.mechanical && !counts.electric)) return bikeCategories.unused;
+  if (counts.mechanical && counts.electric) return bikeCategories.mixed;
+  return counts.electric ? bikeCategories.electric : bikeCategories.mechanical;
 };

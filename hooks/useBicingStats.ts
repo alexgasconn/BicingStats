@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { BicingTrip, BicingStats, BikeStat, DayStat, DestinyBike, TariffRules } from '../types';
 import bicingIds from '../data/bicing_ids';
+import { addTripType, getTripTypeCounts } from '../utils/tripBreakdown';
+import type { TripTypeCounts } from '../types';
 
 // Helpers
 const getLocalYMD = (d: Date) => {
@@ -102,13 +104,14 @@ export const useBicingStats = (
         let totalTrips = 0; 
         
         // Aggregation Containers
-        const bikeUsage: Record<string, { count: number, minutes: number, usageDates: Date[], trips: BicingTrip[] }> = {};
+        const bikeUsage: Record<string, { count: number, mechanical: number, electric: number, minutes: number, usageDates: Date[], trips: BicingTrip[] }> = {};
         const hourCounts: Record<string, number> = {};
         const dayNameCounts: Record<string, number> = {};
         const dailyCounts: Record<string, number> = {};
         const weeklyCounts: Record<string, number> = {};
         const monthlyCounts: Record<string, number> = {};
         const yearlyCounts: Record<string, number> = {};
+        const typeCounts: Record<string, TripTypeCounts> = {};
         
         const monthlyIdSums: Record<string, { sum: number, count: number }> = {};
         const uniqueYears = new Set<number>();
@@ -165,8 +168,10 @@ export const useBicingStats = (
             uniqueYears.add(year);
             const yearKey = year.toString();
             yearlyCounts[yearKey] = (yearlyCounts[yearKey] || 0) + 1;
+            addTripType(typeCounts, `year:${yearKey}`, isElectric);
             
             monthCounts[t.startDate.getMonth()]++;
+            addTripType(typeCounts, `monthName:${t.startDate.getMonth()}`, isElectric);
     
             if (idNum > 0) {
                 if (idNum > maxBikeId) maxBikeId = idNum;
@@ -187,9 +192,11 @@ export const useBicingStats = (
 
             // Bike Stats
             if (!bikeUsage[t.bikeId]) {
-                bikeUsage[t.bikeId] = { count: 0, minutes: 0, usageDates: [], trips: [] };
+                bikeUsage[t.bikeId] = { count: 0, mechanical: 0, electric: 0, minutes: 0, usageDates: [], trips: [] };
             }
             bikeUsage[t.bikeId].count++;
+            if (isElectric) bikeUsage[t.bikeId].electric++;
+            else bikeUsage[t.bikeId].mechanical++;
             bikeUsage[t.bikeId].minutes += t.durationMinutes;
             bikeUsage[t.bikeId].usageDates.push(t.startDate);
             bikeUsage[t.bikeId].trips.push({ ...t, cost: realCost }); // Store calculated cost
@@ -200,18 +207,22 @@ export const useBicingStats = (
             
             const hourStr = hour.toString().padStart(2, '0') + 'h';
             hourCounts[hourStr] = (hourCounts[hourStr] || 0) + 1;
+            addTripType(typeCounts, `hour:${hourStr}`, isElectric);
             
             const dayName = dayNames[dayIdx];
             dayNameCounts[dayName] = (dayNameCounts[dayName] || 0) + 1;
+            addTripType(typeCounts, `day:${dayName}`, isElectric);
     
             const heatmapRow = (dayIdx + 6) % 7; 
             heatmap[heatmapRow][hour]++;
             
             const dateKey = getLocalYMD(d);
             dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
+            addTripType(typeCounts, `date:${dateKey}`, isElectric);
             
             const monthKey = getLocalYM(d);
             monthlyCounts[monthKey] = (monthlyCounts[monthKey] || 0) + 1;
+            addTripType(typeCounts, `month:${monthKey}`, isElectric);
 
             if (idNum > 0) {
                 if (!monthlyIdSums[monthKey]) monthlyIdSums[monthKey] = { sum: 0, count: 0 };
@@ -223,6 +234,7 @@ export const useBicingStats = (
             const weekNum = Math.ceil((((d.getTime() - onejan.getTime()) / 86400000) + onejan.getDay() + 1) / 7);
             const weekKey = `${d.getFullYear()}-W${weekNum.toString().padStart(2, '0')}`;
             weeklyCounts[weekKey] = (weeklyCounts[weekKey] || 0) + 1;
+            addTripType(typeCounts, `week:${weekKey}`, isElectric);
         });
         
         if (minBikeId === 999999) minBikeId = 0;
@@ -238,7 +250,8 @@ export const useBicingStats = (
              date: formatShortDate(currentD),
              isoDate: key,
              timestamp: currentD.getTime(),
-             count: dailyCounts[key] || 0
+             count: dailyCounts[key] || 0,
+             ...getTripTypeCounts(typeCounts, `date:${key}`)
            });
            currentD.setDate(currentD.getDate() + 1);
         }
@@ -252,7 +265,7 @@ export const useBicingStats = (
            const key = getLocalYM(currentM);
            let label = currentM.toLocaleDateString('ca-ES', { month: 'short', year: '2-digit' });
            label = label.charAt(0).toUpperCase() + label.slice(1);
-           tripsByMonth.push({ month: key, label: label, count: monthlyCounts[key] || 0 });
+           tripsByMonth.push({ month: key, label: label, count: monthlyCounts[key] || 0, ...getTripTypeCounts(typeCounts, `month:${key}`) });
 
            const mData = monthlyIdSums[key];
            avgIdByMonthRaw.push({
@@ -266,9 +279,9 @@ export const useBicingStats = (
         }
 
         const avgIdByMonth = avgIdByMonthRaw.filter(d => d.count > 0);
-        const tripsByWeek = Object.keys(weeklyCounts).sort().map(w => ({ week: w, label: w, count: weeklyCounts[w] }));
-        const tripsByYear = Object.entries(yearlyCounts).map(([year, count]) => ({ year, count })).sort((a, b) => parseInt(a.year) - parseInt(b.year));
-        const tripsByMonthName = monthNames.map((name, i) => ({ month: name, count: monthCounts[i] }));
+        const tripsByWeek = Object.keys(weeklyCounts).sort().map(w => ({ week: w, label: w, count: weeklyCounts[w], ...getTripTypeCounts(typeCounts, `week:${w}`) }));
+        const tripsByYear = Object.entries(yearlyCounts).map(([year, count]) => ({ year, count, ...getTripTypeCounts(typeCounts, `year:${year}`) })).sort((a, b) => parseInt(a.year) - parseInt(b.year));
+        const tripsByMonthName = monthNames.map((name, i) => ({ month: name, count: monthCounts[i], ...getTripTypeCounts(typeCounts, `monthName:${i}`) }));
     
         // 5. Bike Analysis
         const bikeList: BikeStat[] = [];
@@ -285,6 +298,8 @@ export const useBicingStats = (
              bikeList.push({
                  id,
                  count: data.count,
+                 mechanical: data.mechanical,
+                 electric: data.electric,
                  minutes: data.minutes,
                  usageDates: dates,
                  trips: data.trips.sort((a,b) => b.startDate.getTime() - a.startDate.getTime()), 
@@ -337,11 +352,11 @@ export const useBicingStats = (
     
         const tripsByHour = Array.from({length: 24}, (_, i) => {
             const h = i.toString().padStart(2, '0') + 'h';
-            return { hour: h, count: hourCounts[h] || 0 };
+            return { hour: h, count: hourCounts[h] || 0, ...getTripTypeCounts(typeCounts, `hour:${h}`) };
         });
     
         const orderedDays = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte', 'Diumenge'];
-        const tripsByDay = orderedDays.map(day => ({ day: day.substring(0, 3), fullDay: day, count: dayNameCounts[day] || 0 }));
+        const tripsByDay = orderedDays.map(day => ({ day: day.substring(0, 3), fullDay: day, count: dayNameCounts[day] || 0, ...getTripTypeCounts(typeCounts, `day:${day}`) }));
     
         const uniqueDates = Object.keys(dailyCounts).sort();
         let maxStreak = 0;

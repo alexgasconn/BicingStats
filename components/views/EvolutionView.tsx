@@ -55,7 +55,7 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({ trips, startDate, 
       </div>
 
       <div className="text-center text-sm text-gray-400">
-        Mostrant dades de <strong>{stats.totalTrips}</strong> viatges
+        Mostrant dades de <strong>{stats.totalTrips}</strong> viatges. El tipus de bici és estimat segons l'ID i el cost del trajecte.
       </div>
       
       {/* 1. Charts (Time Evolution, Seasonality, Hours) */}

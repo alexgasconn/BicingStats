@@ -3,7 +3,7 @@ import { BicingStats, BikeStat } from '../../types';
 import { StatCard } from '../StatCard';
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart } from 'recharts';
 import bicingIds from '../../data/bicing_ids';
-import { coverageLevels, getBikeCounts, getCoverageLevel } from '../../utils/fleetCoverage';
+import { bikeCategories, coverageLevels, getBikeCategory, getBikeCounts, getCoverageLevel } from '../../utils/fleetCoverage';
 
 // Extend Stats type locally to include the new fields from the hook
 interface ExtendedBicingStats extends BicingStats {
@@ -228,7 +228,7 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
     // State: { level: 100(thousands) | 10(hundreds) | 1(units), focus: number(start of range) }
     const [viewState, setViewState] = useState<{ level: 100 | 10 | 1 | 'all'; focus: number }>({ level: 100, focus: 0 });
     
-    const bikeMap: Map<number, number> = useMemo(() => getBikeCounts(stats.allBikes), [stats.allBikes]);
+    const bikeMap: ReturnType<typeof getBikeCounts> = useMemo(() => getBikeCounts(stats.allBikes), [stats.allBikes]);
     const maxKnownId = Math.max(...bicingIds.mecaniques.map(Number), ...bicingIds.electriques.map(Number));
     const maxSeen = Array.from(bikeMap.keys()).reduce((max, id) => Math.max(max, id), maxKnownId);
     const maxCeiling = Math.ceil((maxSeen + 1) / 1000) * 1000;
@@ -287,18 +287,14 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
         const cells = [];
         for (let u = 0; u < 100; u++) {
             const id = hundredStart + u;
-            const count = bikeMap.get(id) || 0;
-            let cellClass = "bg-gray-100 text-gray-300 scale-90";
-            if (count > 0) {
-                cellClass = "shadow-sm text-white font-bold hover:scale-125 hover:z-10";
-                if (count === 1) cellClass += " bg-red-300";
-                else if (count <= 5) cellClass += " bg-red-500";
-                else cellClass += " bg-bicing";
-            }
+            const counts = bikeMap.get(id);
+            const count = counts?.count || 0;
+            const category = getBikeCategory(counts);
+            const cellClass = count > 0 ? `${category.className} shadow-sm font-bold hover:scale-125 hover:z-10` : `${category.className} scale-90`;
             cells.push(
-                <div key={id} className={`aspect-square rounded flex items-center justify-center text-[10px] transition-all cursor-default relative group ${cellClass}`}>
+                <div key={id} title={`#${id}: ${category.label}, ${count} viatges`} aria-label={`Bici ${id}: ${category.label}, ${count} viatges`} className={`aspect-square rounded flex items-center justify-center text-[10px] transition-all cursor-default relative group ${cellClass}`}>
                     {u.toString().padStart(2, '0')}
-                    {count > 0 && <div className="opacity-0 group-hover:opacity-100 absolute bottom-full mb-2 bg-black text-white text-xs py-1 px-2 rounded z-50 whitespace-nowrap">#{id} ({count}v)</div>}
+                    {count > 0 && <div className="opacity-0 group-hover:opacity-100 absolute bottom-full mb-2 bg-black text-white text-xs py-1 px-2 rounded z-50 whitespace-nowrap">#{id}: {category.label} ({count}v)</div>}
                 </div>
             );
         }
@@ -310,15 +306,28 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
         )
     };
 
+    const typeLegend = (
+        <div className="flex flex-wrap gap-3 text-xs" aria-label="Llegenda del tipus de bici">
+            {Object.values(bikeCategories).map(category => (
+                <span key={category.label} className="flex items-center gap-1">
+                    <span className={`w-3 h-3 rounded-sm ${category.className}`} aria-hidden="true" />
+                    {category.label}
+                </span>
+            ))}
+        </div>
+    );
+
     const renderAll = () => (
         <div className="space-y-6">
             <div className="bg-white p-4 rounded-xl border border-gray-200">
                 <h2 className="font-bold text-lg">Quadrícula completa de números</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                    Els números vermells són bicis utilitzades en el període seleccionat; els grisos no s'han trobat al teu historial.
+                    Els colors indiquen el tipus estimat en els viatges del període; els números grisos no s'han trobat al teu historial.
                     És una quadrícula de números possibles, no un cens de la flota activa: alguns números poden no correspondre a cap bici.
+                    El tipus mixt indica que el mateix número s'ha classificat de les dues maneres.
                 </p>
                 <p className="text-sm font-bold mt-2">{bikeMap.size} números utilitzats en aquest període</p>
+                <div className="mt-3">{typeLegend}</div>
             </div>
             {Array.from({ length: maxCeiling / 1000 }, (_, block) => {
                 const start = block * 1000;
@@ -328,11 +337,13 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
                         <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(12px, 1fr))' }}>
                             {Array.from({ length: 1000 }, (_, offset) => {
                                 const id = start + offset;
-                                const count = bikeMap.get(id) || 0;
+                                const counts = bikeMap.get(id);
+                                const count = counts?.count || 0;
+                                const category = getBikeCategory(counts);
                                 return (
-                                    <div key={id} role="img" aria-label={`Bici ${id}: ${count} viatges`}
-                                        title={`#${id}: ${count} viatges`}
-                                        className={`aspect-square rounded-sm ${count ? 'bg-red-600' : 'bg-gray-200'}`} />
+                                    <div key={id} role="img" aria-label={`Bici ${id}: ${category.label}, ${count} viatges`}
+                                        title={`#${id}: ${category.label}, ${count} viatges`}
+                                        className={`aspect-square rounded-sm ${category.className}`} />
                                 );
                             })}
                         </div>
@@ -367,7 +378,12 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
                                         {coverageLevels.map(level => <span key={level.label} className={`rounded border px-2 py-1 text-xs font-bold ${level.className}`}>{level.label}</span>)}
                                     </div>
                                 </>
-                            ) : <p className="text-sm text-gray-600">Els tons vermells indiquen quants viatges has fet amb cada bici.</p>}
+                            ) : (
+                                <>
+                                    <p className="text-sm text-gray-600">Tipus estimat segons els trajectes del període; el tipus mixt indica classificacions diferents per al mateix número.</p>
+                                    {typeLegend}
+                                </>
+                            )}
                             <button onClick={() => setViewState({ level: 'all', focus: 0 })} className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-gray-700">
                                 Veure quadrícula completa
                             </button>

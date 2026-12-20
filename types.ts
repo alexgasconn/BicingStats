@@ -30,12 +30,19 @@ export interface TariffRules {
 export interface BikeStat {
   id: string;
   count: number;
+  mechanical: number;
+  electric: number;
   minutes: number;
   usageDates: Date[]; 
   trips: BicingTrip[]; // NEW: Keep full history for specific analysis
   firstUsed: Date;
   lastUsed: Date;
   range: 'old' | 'mid' | 'new'; 
+}
+
+export interface TripTypeCounts {
+  mechanical: number;
+  electric: number;
 }
 
 export interface DayStat {
@@ -81,14 +88,14 @@ export interface BicingStats {
   busiestWeekday: string;
   busiestHour: string;
   
-  tripsByHour: { hour: string; count: number }[];
-  tripsByDay: { day: string; count: number }[];
-  tripsByMonthName: { month: string; count: number }[];
+  tripsByHour: ({ hour: string; count: number } & TripTypeCounts)[];
+  tripsByDay: ({ day: string; count: number } & TripTypeCounts)[];
+  tripsByMonthName: ({ month: string; count: number } & TripTypeCounts)[];
   
-  tripsByDate: { date: string; isoDate: string; timestamp: number; count: number }[]; 
-  tripsByWeek: { week: string; label: string; count: number }[]; 
-  tripsByMonth: { month: string; label: string; count: number }[]; 
-  tripsByYear: { year: string; count: number }[]; 
+  tripsByDate: ({ date: string; isoDate: string; timestamp: number; count: number } & TripTypeCounts)[];
+  tripsByWeek: ({ week: string; label: string; count: number } & TripTypeCounts)[];
+  tripsByMonth: ({ month: string; label: string; count: number } & TripTypeCounts)[];
+  tripsByYear: ({ year: string; count: number } & TripTypeCounts)[];
   
   heatmap: number[][]; 
 }

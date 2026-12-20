@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell, AreaChart, Area, CartesianGrid } from 'recharts';
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts';
 import { BicingStats } from '../types';
 
 interface ChartsProps {
@@ -70,13 +70,7 @@ export const Charts: React.FC<ChartsProps> = ({ stats }) => {
 
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={getData()}>
-              <defs>
-                <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#D6001C" stopOpacity={0.6}/>
-                  <stop offset="95%" stopColor="#D6001C" stopOpacity={0}/>
-                </linearGradient>
-              </defs>
+            <BarChart data={getData()}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
               <XAxis 
                 dataKey={getXKey()} 
@@ -97,16 +91,10 @@ export const Charts: React.FC<ChartsProps> = ({ stats }) => {
                 itemStyle={{color: '#fff'}}
                 labelStyle={{color: '#9ca3af', marginBottom: '4px', fontSize: '0.8rem'}}
               />
-              <Area 
-                type="monotone" 
-                dataKey="count" 
-                stroke="#D6001C" 
-                fillOpacity={1} 
-                fill="url(#colorCount)" 
-                strokeWidth={3}
-                animationDuration={1000}
-              />
-            </AreaChart>
+              <Legend />
+              <Bar dataKey="mechanical" name="Mecàniques" stackId="bikes" fill="#D6001C" />
+              <Bar dataKey="electric" name="Elèctriques" stackId="bikes" fill="#eab308" />
+            </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
@@ -129,7 +117,9 @@ export const Charts: React.FC<ChartsProps> = ({ stats }) => {
                   cursor={{fill: '#f3f4f6'}}
                   contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'}}
                 />
-                <Bar dataKey="count" fill="#D6001C" radius={[4, 4, 0, 0]} />
+                <Legend />
+                <Bar dataKey="mechanical" name="Mecàniques" stackId="bikes" fill="#D6001C" />
+                <Bar dataKey="electric" name="Elèctriques" stackId="bikes" fill="#eab308" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -151,11 +141,9 @@ export const Charts: React.FC<ChartsProps> = ({ stats }) => {
                    cursor={{fill: '#f3f4f6'}}
                    contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'}}
                 />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                  {stats.tripsByDay.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.day === stats.busiestWeekday ? '#D6001C' : '#E5E7EB'} />
-                  ))}
-                </Bar>
+                <Legend />
+                <Bar dataKey="mechanical" name="Mecàniques" stackId="bikes" fill="#D6001C" />
+                <Bar dataKey="electric" name="Elèctriques" stackId="bikes" fill="#eab308" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -178,11 +166,9 @@ export const Charts: React.FC<ChartsProps> = ({ stats }) => {
                 cursor={{fill: '#f3f4f6'}}
                 contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'}}
               />
-              <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                {stats.tripsByHour.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.hour === stats.busiestHour ? '#D6001C' : '#E5E7EB'} />
-                ))}
-              </Bar>
+              <Legend />
+              <Bar dataKey="mechanical" name="Mecàniques" stackId="bikes" fill="#D6001C" />
+              <Bar dataKey="electric" name="Elèctriques" stackId="bikes" fill="#eab308" />
             </BarChart>
           </ResponsiveContainer>
         </div>

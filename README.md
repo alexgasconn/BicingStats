@@ -15,9 +15,9 @@ Inclou:
 *   📊 **KPIs:** Total de Km, Temps, Racha màxima i Estalvi de CO2.
 *   📅 **Mapa de calor anual** (estil GitHub) per veure la teva constància diària.
 *   ⚡ **Mecànica vs Elèctrica:** Analitza quin tipus de bici fas servir més.
-*   🕒 **Anàlisi d'hàbits:** Hores punta, dies preferits, estacionalitat mensual. **(Nou!)** Filtra per tipus de bici per veure com canvien els teus hàbits.
+*   🕒 **Anàlisi d'hàbits:** Hores punta, dies preferits i estacionalitat mensual, amb barres apilades i filtres per tipus de bici.
 *   🚲 **Flota:** Descobreix quines bicis has repetit més, cerca per ID i veu el teu "àlbum de cromos" de bicicletes.
-    El mapa de cobertura mostra el percentatge de números utilitzats per sèrie i una quadrícula de números possibles. No és un cens de bicicletes existents o actives.
+    El mapa de cobertura mostra el percentatge de números utilitzats per sèrie i una quadrícula de números possibles, acolorida segons el tipus de bici utilitzada. No és un cens de bicicletes existents o actives.
 *   📋 **Llistat i Exportació:** Taula detallada amb tots els viatges, alertes per excessos de temps (>30min) i exportació a Excel net.
 *   💰 **Calculadora de costos:** Quant et costa realment cada viatge (incloent la quota anual i extres).
 
@@ -45,6 +45,8 @@ El projecte està organitzat per ser fàcil d'entendre i estendre.
 *   `types.ts`: Definicions de TypeScript.
 
 El mode de mostra incorpora tots els fitxers `.xlsx` de `data/` presents en iniciar Vite o compilar l'aplicació. Cal tornar a compilar i desplegar per actualitzar-los en producció. Aquests fitxers es distribueixen amb l'aplicació: no hi incloguis dades privades si el desplegament és públic. També es poden carregar manualment les exportacions Excel generades per l'aplicació.
+
+El tipus de bici es calcula a partir dels IDs coneguts i, quan no n'hi ha prou, del cost i de l'ID del trajecte. És una estimació: la quadrícula marca com a mixtos els números classificats de totes dues maneres en el període seleccionat.
 
 ### Instal·lació
 
