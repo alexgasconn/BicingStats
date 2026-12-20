@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { BicingStats, BikeStat } from '../../types';
+import { BicingStats, BikeStat, BicingTrip } from '../../types';
 import { StatCard } from '../StatCard';
-import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart } from 'recharts';
+import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart, LineChart, Line } from 'recharts';
 import bicingIds from '../../data/bicing_ids';
-import { bikeCategories, coverageLevels, getBikeCategory, getBikeCounts, getCoverageLevel } from '../../utils/fleetCoverage';
+import { bikeCategories, coverageLevels, getBikeCategory, getBikeCounts, getCoverageLevel, getFleetCoverageEvolution } from '../../utils/fleetCoverage';
 
 // Extend Stats type locally to include the new fields from the hook
 interface ExtendedBicingStats extends BicingStats {
@@ -14,6 +14,9 @@ interface ExtendedBicingStats extends BicingStats {
 
 interface BikesViewProps {
   stats: ExtendedBicingStats;
+  trips: BicingTrip[];
+  startDate: string;
+  endDate: string;
 }
 
 const formatShortDate = (date: Date) => date.toLocaleDateString('ca-ES', { day: 'numeric', month: 'short', year: '2-digit' });
@@ -376,16 +379,20 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
 
 // --- MAIN VIEW ---
 
-export const BikesView: React.FC<BikesViewProps> = ({ stats }) => {
+export const BikesView: React.FC<BikesViewProps> = ({ stats, trips, startDate, endDate }) => {
   const [searchId, setSearchId] = useState('');
   const [selectedBike, setSelectedBike] = useState<BikeStat | null>(null);
   const [showMatrix, setShowMatrix] = useState(false);
+  const [coveragePeriod, setCoveragePeriod] = useState<'year' | 'month'>('year');
+  const coverage = useMemo(() => getFleetCoverageEvolution(trips, startDate, endDate, coveragePeriod),
+    [trips, startDate, endDate, coveragePeriod]);
 
   // Lists for Oldest/Newest (filtered to ensure valid IDs)
   const validBikes = stats.allBikes.filter(b => parseInt(b.id) > 0);
   const oldestBikes = validBikes.slice(0, 5);
   const newestBikes = validBikes.slice(-5).reverse();
-  const coveragePercent = ((stats.uniqueBikes / Math.max(1, stats.maxBikeId)) * 100).toFixed(1);
+  const usedBikes = getBikeCounts(stats.allBikes).size;
+  const coveragePercent = coverage.maxId ? (usedBikes / coverage.maxId * 100).toFixed(2) : null;
 
   const handleSearch = (e: React.FormEvent) => {
       e.preventDefault();
@@ -452,11 +459,11 @@ export const BikesView: React.FC<BikesViewProps> = ({ stats }) => {
               <span className="text-2xl font-black text-gray-900">{stats.uniqueBikes}</span>
           </div>
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider" title="Bicis úniques dividides per l'ID més alt; no és el percentatge de la flota activa">Cobertura estimada</span>
-              <span className="text-2xl font-black text-bicing">{coveragePercent}%</span>
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider" title="Bicis úniques del període dividides per l'ID més alt de tot l'historial; no és el percentatge de la flota activa">Cobertura del període</span>
+              <span className="text-2xl font-black text-bicing">{coveragePercent === null ? 'N/D' : `${coveragePercent}%`}</span>
           </div>
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">ID Més Alt</span>
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">ID Més Alt del Període</span>
               <span className="text-2xl font-black text-gray-900">#{stats.maxBikeId}</span>
           </div>
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col">
@@ -469,6 +476,52 @@ export const BikesView: React.FC<BikesViewProps> = ({ stats }) => {
       {selectedBike && <BikeProfile bike={selectedBike} stats={stats} onClose={() => setSelectedBike(null)} />}
       {showMatrix && <FleetMatrixModal stats={stats} onClose={() => setShowMatrix(false)} />}
 
+      <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-bold text-gray-900">📈 Evolució de la cobertura acumulada</h3>
+            <p className="mt-1 text-sm text-gray-500">
+              Bicis diferents utilitzades des del primer trajecte fins al final de cada període ÷ ID màxim de tot l'historial ({coverage.maxId ? `#${coverage.maxId}` : 'no disponible'}).
+              El filtre determina els períodes visibles, però no exclou les bicis utilitzades abans; l'últim període acaba en la data final seleccionada.
+              És una aproximació, no el percentatge de la flota real.
+            </p>
+          </div>
+          <div className="flex rounded-lg bg-gray-100 p-1" aria-label="Període de cobertura">
+            {([['year', 'Any'], ['month', 'Mes']] as const).map(([value, label]) => (
+              <button key={value} onClick={() => setCoveragePeriod(value)} aria-pressed={coveragePeriod === value}
+                className={`rounded-md px-4 py-2 text-xs font-bold ${coveragePeriod === value ? 'bg-white text-bicing shadow-sm' : 'text-gray-500'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {coverage.maxId && coverage.points.length ? (
+          <>
+            <div className="mt-5 h-72 w-full" aria-label="Gràfic de cobertura de bicicletes">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={coverage.points} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="period" tick={{ fontSize: 10 }} minTickGap={20} />
+                  <YAxis tick={{ fontSize: 10 }} tickFormatter={value => `${Number(value).toFixed(2)}%`} domain={[0, 'auto']} />
+                  <Tooltip formatter={(value: number, _name, item) => [
+                    `${Number(value).toFixed(2)}% (${item.payload.bikes} / ${coverage.maxId})`, 'Cobertura acumulada',
+                  ]} />
+                  <Line type="monotone" dataKey="percent" stroke="#D6001C" strokeWidth={3} dot={{ r: 3 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            <details className="mt-3 text-sm text-gray-600">
+              <summary className="cursor-pointer font-bold">Veure dades del gràfic</summary>
+              <div className="mt-2 max-h-48 overflow-auto">
+                <table className="w-full text-left text-xs">
+                  <thead><tr><th>Període</th><th>Bicis acumulades</th><th>Cobertura acumulada</th></tr></thead>
+                  <tbody>{coverage.points.map(point => <tr key={point.period}><td>{point.period}</td><td>{point.bikes}</td><td>{point.percent.toFixed(2)}%</td></tr>)}</tbody>
+                </table>
+              </div>
+            </details>
+          </>
+        ) : <p className="mt-5 text-sm text-gray-500">No hi ha IDs vàlids per calcular la cobertura.</p>}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* 3. ID Distribution */}

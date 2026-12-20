@@ -11,6 +11,16 @@ export interface BicingTrip {
   durationMinutes: number;
   cost: number | null;
   service: string; 
+  stations?: TripStations;
+}
+
+export interface TripStations {
+  startId: string | null;
+  endId: string | null;
+  startName: string | null;
+  endName: string | null;
+  bikeModel: string | null;
+  propulsionType: string | null;
 }
 
 export interface TariffRules {

@@ -11,13 +11,25 @@ const trips = [
   { id: 4, date: '2024-01-04T12:00:00.000Z', display: '04/01/2024 12:00' },
 ];
 
-async function exerciseImport(truncate: 'list' | 'export' | 'export-error' | 'permanent-error') {
+async function exerciseImport(truncate: 'list' | 'export' | 'export-error' | 'permanent-error' | 'missing-detail' | 'detail-fallback' | 'detail-retry') {
   const originalFetch = globalThis.fetch;
   const exports: number[] = [];
+  const detailAttempts = new Map<string, number>();
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/oauth/token')) {
       return Response.json({ access_token: 'test-token' });
+    }
+    const detail = url.pathname.match(/\/tickets\/(\d+)$/);
+    if (detail) {
+      detailAttempts.set(detail[1], (detailAttempts.get(detail[1]) || 0) + 1);
+      if (truncate === 'missing-detail' && detail[1] === '2') return new Response(null, { status: 500 });
+      if (truncate === 'detail-fallback' && url.searchParams.has('serviceId')) return new Response(null, { status: 400 });
+      if (truncate === 'detail-retry' && detail[1] === '2' && detailAttempts.get('2') === 1) return new Response(null, { status: 429 });
+      return Response.json({
+        ticketId: Number(detail[1]),
+        bicingDetails: { startStationId: 1, endStationId: 2, startStationName: 'Origen', endStationName: 'Destí', bikeModel: 'BOOST', propulsionType: 'ELECTRIC' },
+      });
     }
     const start = Date.parse(url.searchParams.get('startDateMin')!);
     const end = Date.parse(url.searchParams.get('startDateMax')!);
@@ -60,6 +72,11 @@ async function exerciseImport(truncate: 'list' | 'export' | 'export-error' | 'pe
     assert.equal(progress[0], 0);
     assert.equal(progress[progress.length - 1], 100);
     assert.ok(progress.every((value, index) => index === 0 || value >= progress[index - 1]));
+    assert.equal(result.missingDetails, truncate === 'missing-detail' ? 1 : 0);
+    assert.deepEqual(result.details['1'], {
+      startId: '1', endId: '2', startName: 'Origen', endName: 'Destí', bikeModel: 'BOOST', propulsionType: 'ELECTRIC',
+    });
+    if (truncate === 'detail-fallback' || truncate === 'detail-retry') assert.equal(detailAttempts.get('2'), 2);
     if (truncate === 'permanent-error') {
       assert.equal(result.unknownCosts, 4);
       assert.ok(parsed.every(trip => trip.cost === null && trip.durationMinutes === 10));
@@ -86,6 +103,15 @@ test('retries a failing export with smaller intervals', async () => {
 
 test('preserves trips with unknown costs when short exports keep failing', async () => {
   assert.deepEqual(await exerciseImport('permanent-error'), [4, 2, 1, 1, 2, 1, 1]);
+});
+
+test('preserves trips when some station details cannot be retrieved', async () => {
+  assert.deepEqual(await exerciseImport('missing-detail'), [4]);
+});
+
+test('retries station details when Smou rejects the service filter or rate limits', async () => {
+  await exerciseImport('detail-fallback');
+  await exerciseImport('detail-retry');
 });
 
 test('processes separate intervals in parallel with at most six requests', async () => {

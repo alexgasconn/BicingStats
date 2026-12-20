@@ -23,6 +23,10 @@ test('deduplicates paid trips and classifies each bike using all available evide
       assert.deepEqual(deduplicateTrips([...pair, later, missing, differentMissing]), [paid, later, missing, differentMissing]);
     }
     assert.equal(deduplicateTrips([trip('6', '123', 0, null), trip('6', '123', 0, 0.35)])[0].cost, 0.35);
+    const stations = { startId: '1', endId: '2', startName: 'A', endName: 'B', bikeModel: null, propulsionType: null };
+    const merged = deduplicateTrips([{ ...free, stations }, paid]);
+    assert.equal(merged[0].cost, 0.35);
+    assert.deepEqual(merged[0].stations, stations);
 
     const types = classifyBikes([free, paid, later, trip('7', '0957', 0, 0.35), trip('8', '5399', 0, 0), trip('9', '43', 0, 0), trip('10', '44', 0, null), trip('11', '45', 0, 1.25, 31), trip('13', '46', 0, 0.33), trip('14', '47', 0, 0.33, 0), trip('15', '48', 0, 0, 0)]);
     assert.equal(getBikeType('0042', types), 'Elèctrica');

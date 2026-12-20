@@ -85,11 +85,18 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff, b
 
   const handleExport = () => {
     const data = sortedTrips.map(t => ({
+      'Número liquidació': t.id.startsWith('row-') ? '' : t.id,
       'Data Inici': t.startDate.toLocaleString('ca-ES'),
       'Data Fi': t.endDate.toLocaleString('ca-ES'),
       'Durada (min)': t.durationMinutes,
       'Bici ID': t.bikeId,
       'Tipus': getBikeType(t.bikeId, bikeTypes),
+      'Estació origen ID': t.stations?.startId || '',
+      'Estació origen nom': t.stations?.startName || '',
+      'Estació destí ID': t.stations?.endId || '',
+      'Estació destí nom': t.stations?.endName || '',
+      'Model bici': t.stations?.bikeModel || '',
+      'Propulsió bici': t.stations?.propulsionType || '',
       'Cost Calc. (€)': getCalculatedCost(t).toFixed(2),
       'Cost Original (€)': t.cost === null ? 'N/D' : t.cost.toFixed(2)
     }));
@@ -141,6 +148,7 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff, b
                       <th className="p-4 cursor-pointer hover:bg-gray-100 transition-colors whitespace-nowrap" onClick={() => handleSort('bikeId')}>
                         Bici {sortKey === 'bikeId' && <Arrow/>}
                       </th>
+                      <th className="p-4 whitespace-nowrap">Origen → destinació</th>
                        <th className="p-4 cursor-pointer hover:bg-gray-100 transition-colors whitespace-nowrap" onClick={() => handleSort('type')}>
                         Tipus {sortKey === 'type' && <Arrow/>}
                       </th>
@@ -175,6 +183,11 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff, b
                          </td>
                           <td className="p-4 font-mono text-gray-600 whitespace-nowrap">
                             #{trip.bikeId}
+                         </td>
+                         <td className="p-4 text-gray-600">
+                           {trip.stations?.startId || trip.stations?.endId
+                             ? `${trip.stations.startName || `#${trip.stations.startId || '?'}`} → ${trip.stations.endName || `#${trip.stations.endId || '?'}`}`
+                             : 'N/D'}
                          </td>
                          <td className="p-4 whitespace-nowrap">
                             <span className={`text-[10px] font-bold uppercase px-2 py-1 rounded ${isElectric ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>

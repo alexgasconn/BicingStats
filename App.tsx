@@ -1,21 +1,33 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FileUpload } from './components/FileUpload';
 import { SmouImport } from './components/SmouImport';
 import { Dashboard } from './components/Dashboard';
 import { parseCSV } from './utils/parser';
-import { BicingTrip } from './types';
+import { BicingTrip, TripStations } from './types';
 import { deduplicateTrips } from './utils/deduplicateTrips';
+import { deleteHistory, loadHistory, saveHistory } from './utils/localHistory';
 
 const App: React.FC = () => {
   const [trips, setTrips] = useState<BicingTrip[] | null>(null);
+  const [savedTrips, setSavedTrips] = useState<BicingTrip[] | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
-  const handleDataLoaded = (csvContents: string[]) => {
+  useEffect(() => {
+    let active = true;
+    loadHistory().then(saved => { if (active) setSavedTrips(saved); }).catch(error => {
+      console.error("No s'ha pogut llegir l'historial local", error);
+      if (active) setStorageError("No s'ha pogut llegir l'historial local del navegador.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  const handleDataLoaded = async (csvContents: string[], details: Record<string, TripStations> = {}) => {
     try {
       let allTrips: BicingTrip[] = [];
       
       // 1. Parse all files
       csvContents.forEach(content => {
-        const parsed = parseCSV(content);
+        const parsed = parseCSV(content).map(trip => details[trip.id] ? { ...trip, stations: details[trip.id] } : trip);
         allTrips = [...allTrips, ...parsed];
       });
 
@@ -32,6 +44,14 @@ const App: React.FC = () => {
       }
 
       setTrips(uniqueTrips);
+      try {
+        await saveHistory(uniqueTrips);
+        setSavedTrips(uniqueTrips);
+        setStorageError(null);
+      } catch (error) {
+        console.error("No s'ha pogut desar l'historial local", error);
+        setStorageError("No s'ha pogut desar l'historial; només estarà disponible fins que tanquis o recarreguis la pàgina.");
+      }
     } catch (error) {
       console.error("Failed to parse", error);
       alert("Error processant les dades: " + (error instanceof Error ? error.message : "Error desconegut"));
@@ -42,12 +62,25 @@ const App: React.FC = () => {
     setTrips(null);
   };
 
+  const handleDeleteHistory = async () => {
+    if (!window.confirm("Vols esborrar l'historial desat en aquest navegador? Les dades originals de Smou no es modificaran.")) return;
+    try {
+      await deleteHistory();
+      setSavedTrips(null);
+      setStorageError(null);
+    } catch (error) {
+      console.error("No s'ha pogut esborrar l'historial local", error);
+      setStorageError("No s'ha pogut esborrar l'historial local.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
       {/* Navbar decoration */}
       <div className="h-2 w-full bg-bicing"></div>
       
       <main className="flex-grow flex flex-col">
+        {storageError && <p role="alert" className="mx-auto mt-4 max-w-lg rounded-lg bg-red-50 p-3 text-sm text-red-700">{storageError}</p>}
         {!trips ? (
           <div className="flex-grow flex flex-col items-center justify-center p-4 animate-in fade-in zoom-in duration-500">
              <div className="text-center mb-10 mt-10">
@@ -61,6 +94,16 @@ const App: React.FC = () => {
              
              <SmouImport onDataLoaded={handleDataLoaded} />
              <FileUpload onDataLoaded={handleDataLoaded} />
+             <p className="mt-3 max-w-lg text-center text-xs text-gray-500">Els trajectes importats es desen en aquest navegador. Pots esborrar l'historial desat des d'aquesta pantalla.</p>
+             {savedTrips && (
+               <div className="w-full max-w-lg mt-4 rounded-2xl border border-gray-200 bg-white p-5 text-sm">
+                 <p className="mb-3 text-gray-700">Hi ha {savedTrips.length} trajectes desats en aquest navegador.</p>
+                 <div className="flex flex-wrap gap-3">
+                   <button onClick={() => setTrips(savedTrips)} className="rounded-lg bg-gray-900 px-4 py-2 font-bold text-white">Obrir historial desat</button>
+                   <button onClick={handleDeleteHistory} className="rounded-lg border border-red-300 px-4 py-2 font-bold text-red-700">Esborrar historial desat</button>
+                 </div>
+               </div>
+             )}
              
              {/* INSTRUCTIONS SECTION */}
              <div className="mt-16 max-w-5xl w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-8 md:p-12">

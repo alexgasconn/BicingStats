@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { importSmou } from '../utils/smou';
+import type { TripStations } from '../types';
 
 interface SmouImportProps {
-  onDataLoaded: (contents: string[]) => void;
+  onDataLoaded: (contents: string[], details?: Record<string, TripStations>) => void;
 }
 
 export const SmouImport: React.FC<SmouImportProps> = ({ onDataLoaded }) => {
@@ -25,14 +26,17 @@ export const SmouImport: React.FC<SmouImportProps> = ({ onDataLoaded }) => {
     setLoading(true);
     setError(null);
     try {
-      const { contents, unknownCosts } = await importSmou(email, password, new Date('2007-01-01T00:00:00Z'), new Date(), setProgress);
+      const { contents, unknownCosts, details, missingDetails } = await importSmou(email, password, new Date('2007-01-01T00:00:00Z'), new Date(), setProgress);
       if (contents.length === 0) {
         setError("No s'han trobat trajectes de Bicing a Smou.");
       } else {
         if (unknownCosts > 0) {
           alert(`Smou no ha pogut exportar ${unknownCosts} trajecte(s). S'han recuperat de la seva llista, però el cost original és desconegut i pot afectar la detecció del tipus de bici.`);
         }
-        onDataLoaded(contents);
+        if (missingDetails > 0) {
+          alert(`No s'han pogut obtenir les estacions de ${missingDetails} trajecte(s). La resta de dades s'importaran igualment.`);
+        }
+        onDataLoaded(contents, details);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "No s'han pogut importar les dades de Smou.");
@@ -61,6 +65,7 @@ export const SmouImport: React.FC<SmouImportProps> = ({ onDataLoaded }) => {
             className="mt-1 w-full rounded-lg border border-gray-300 p-2" />
         </label>
         <p className="text-xs text-gray-500">
+          Es consulten els detalls de cada trajecte per obtenir-ne les estacions. L'historial es desarà en aquest navegador.
           Es comparen intervals per detectar resultats incomplets, però Smou no garanteix que es puguin detectar tots.
         </p>
         <button type="submit" disabled={loading}

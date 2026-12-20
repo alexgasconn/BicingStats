@@ -18,6 +18,8 @@ Inclou:
 *   🕒 **Anàlisi d'hàbits:** Hores punta, dies preferits i estacionalitat mensual, amb barres apilades i filtres per tipus de bici.
 *   🚲 **Flota:** Descobreix quines bicis has repetit més, cerca per ID i veu el teu "àlbum de cromos" de bicicletes.
     El mapa de cobertura mostra el percentatge de números utilitzats per sèrie i una quadrícula de números possibles, acolorida segons el tipus de bici utilitzada. No és un cens de bicicletes existents o actives.
+    El gràfic d'evolució mostra per any o mes les bicis diferents acumulades des del principi de l'historial fins a cada període, dividides per l'ID més alt de tot l'historial carregat. El filtre limita els períodes visibles, però inclou les bicis anteriors en el càlcul acumulat. Aquest denominador és una aproximació fixa, no el nombre real de bicicletes de la flota.
+*   🗺️ **Mapa:** Estacions d'origen i destinació, mapa de calor esquemàtic, rutes i barris més utilitzats, distància en línia recta i desnivell net entre estacions.
 *   📋 **Llistat i Exportació:** Taula detallada amb tots els viatges, alertes per excessos de temps (>30min) i exportació a Excel net.
 *   💰 **Calculadora de costos:** Quant et costa realment cada viatge (incloent la quota anual i extres).
 
@@ -26,11 +28,13 @@ Inclou:
 **Tota la màgia passa al teu navegador.**
 Els fitxers Excel/CSV que puges **NO** s'envien a cap servidor. El processament és 100% *Client-Side*. Pots desconnectar internet abans de pujar el fitxer i l'aplicació seguirà funcionant perfectament. Les teves dades no surten mai del teu dispositiu.
 
-També pots importar tot l'historial disponible des de l'inici de Bicing (2007) directament des de Smou. El navegador envia el correu i la contrasenya directament a Smou per iniciar sessió; l'aplicació no els desa ni els envia a cap servidor propi. La sessió i els trajectes només es mantenen en memòria durant la importació. Aquesta opció necessita internet i utilitza una API interna de Smou, que pot canviar sense avís. Es comparen intervals i se subdivideixen si els resultats no coincideixen, però això no garanteix detectar tots els possibles truncaments de Smou. L'opció de pujar fitxers continua disponible.
+També pots importar tot l'historial disponible des de l'inici de Bicing (2007) directament des de Smou. El navegador envia el correu i la contrasenya directament a Smou per iniciar sessió; l'aplicació no els desa ni els envia a cap servidor propi. La sessió només es manté en memòria durant la importació. Aquesta opció necessita internet i utilitza una API interna de Smou, que pot canviar sense avís. Es comparen intervals i se subdivideixen si els resultats no coincideixen, però això no garanteix detectar tots els possibles truncaments de Smou. L'opció de pujar fitxers continua disponible.
 
 La importació comprova primer els anys sense trajectes i consulta els altres en intervals de dos mesos, amb un màxim de sis peticions simultànies. Si Smou no pot generar l'Excel d'algun interval curt, es recuperen els trajectes de la llista de Smou i s'avisa que el cost original és desconegut. Això pot afectar la detecció del tipus de bicicleta. El percentatge d'importació indica la proporció del període històric comprovat, no la proporció de trajectes descarregats.
 
-Els tipus de bicicleta estimats es desen a l'emmagatzematge local del navegador per reutilitzar-los en futures importacions. No es desen els trajectes. Es poden eliminar esborrant les dades del lloc al navegador.
+Els trajectes importats, incloent-hi les estacions i hores, es desen a IndexedDB al navegador i es poden recuperar o esborrar des de la pantalla inicial. L'última importació substitueix l'historial desat. Qualsevol persona amb accés a aquest perfil del navegador podria consultar-los. Els tipus de bicicleta estimats es desen a l'emmagatzematge local del navegador; per eliminar-los també, esborra les dades del lloc al navegador.
+
+La importació de Smou consulta el detall de cada trajecte per obtenir les estacions; si falta algun detall, avisa i conserva la resta de trajectes. Els fitxers originals de Smou no solen contenir les estacions; les exportacions noves de l'aplicació sí que les conserven. El mapa descarrega el catàleg públic GBFS de Bicing sense incloure-hi els teus trajectes (el servidor veu la teva adreça IP) i el desa al navegador. Si una estació ja no és al catàleg i no s'ha desat abans, pot faltar-ne la ubicació. El mapa és esquemàtic, sense carrers ni peticions de mapes a tercers. La distància és en línia recta i el desnivell és la diferència neta entre altituds, no la ruta ni la pujada real acumulada.
 
 ## 🚀 Com col·laborar
 

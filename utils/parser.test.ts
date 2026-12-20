@@ -25,3 +25,13 @@ test('preserves Smou liquidation IDs and quoted values', () => {
   assert.equal(trips[0].cost, 1.5);
   assert.equal(trips[0].startDate.getHours(), 8);
 });
+
+test('preserves station information when reimporting an app export', () => {
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Número liquidació', 'Data Inici', 'Data Fi', 'Durada (min)', 'Bici ID', 'Estació origen ID', 'Estació origen nom', 'Estació destí ID', 'Estació destí nom', 'Model bici', 'Propulsió bici', 'Cost Original (€)'],
+    ['123', '21/12/2026 10:00:00', '21/12/2026 10:10:00', 10, '42', '1', 'Origen', '2', 'Destí', 'BOOST', 'ELECTRIC', '0.35'],
+  ]);
+  const [trip] = parseCSV(XLSX.utils.sheet_to_csv(sheet));
+  assert.equal(trip.id, '123');
+  assert.deepEqual(trip.stations, { startId: '1', endId: '2', startName: 'Origen', endName: 'Destí', bikeModel: 'BOOST', propulsionType: 'ELECTRIC' });
+});

@@ -124,6 +124,12 @@ export const parseCSV = (csvText: string): BicingTrip[] => {
   const idxCost = originalCostIdx !== -1 ? originalCostIdx : getIdx(['import', 'cost']);
   const idxService = getIdx(['servei', 'service']);
   const idxLiquidacio = rawHeaders.findIndex(h => h.includes('liquidacio') || h === 'id');
+  const idxOriginId = getIdx(['origen id']);
+  const idxOriginName = getIdx(['origen nom']);
+  const idxDestinationId = getIdx(['desti id']);
+  const idxDestinationName = getIdx(['desti nom']);
+  const idxBikeModel = getIdx(['model bici']);
+  const idxPropulsion = getIdx(['propulsio bici']);
 
   for (let i = headerIndex + 1; i < lines.length; i++) {
     const line = lines[i];
@@ -149,14 +155,20 @@ export const parseCSV = (csvText: string): BicingTrip[] => {
     // The column name in user sample is "Unitats".
     const duration = idxDuration > -1 ? parseDuration(cols[idxDuration]) : 0;
 
+    const optional = (idx: number) => idx >= 0 && cols[idx] ? cols[idx] : null;
+    const startId = optional(idxOriginId), endId = optional(idxDestinationId);
     trips.push({
-      id: idxLiquidacio > -1 ? cols[idxLiquidacio] : `row-${i}`,
+      id: optional(idxLiquidacio) || `row-${i}`,
       startDate,
       endDate: endDate || startDate,
       bikeId: idxBike > -1 ? cols[idxBike] : '?',
       durationMinutes: duration,
       cost: idxCost > -1 ? parseCost(cols[idxCost]) : 0,
-      service: 'Bicing'
+      service: 'Bicing',
+      ...(startId || endId ? { stations: {
+        startId, endId, startName: optional(idxOriginName), endName: optional(idxDestinationName),
+        bikeModel: optional(idxBikeModel), propulsionType: optional(idxPropulsion),
+      } } : {})
     });
   }
 

@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { parseCSV } from './parser.ts';
+import type { TripStations } from '../types';
 
 const API = 'https://api.bsmsa.eu/ext/srvl/bsm/maas/app/v5';
 const MAX_RESULTS = 1000;
@@ -74,7 +75,7 @@ export async function importSmou(
   from: Date,
   to: Date,
   onProgress: (percent: number) => void,
-): Promise<{ contents: string[]; unknownCosts: number }> {
+): Promise<{ contents: string[]; unknownCosts: number; details: Record<string, TripStations>; missingDetails: number }> {
   if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from > to) {
     throw new Error("L'interval de dates de la importació no és vàlid.");
   }
@@ -136,7 +137,7 @@ export async function importSmou(
   const total = to.getTime() - from.getTime() + 1;
   function finish(interval: Interval) {
     covered += interval.end - interval.start + 1;
-    onProgress(Math.min(100, Math.floor(covered / total * 100)));
+    onProgress(Math.min(90, Math.floor(covered / total * 90)));
   }
 
   async function collect(interval: Interval, parent?: Map<string, Ticket>): Promise<string[]> {
@@ -247,5 +248,72 @@ export async function importSmou(
     }
   });
   const results = await runJobs(intervals, interval => collect(interval));
-  return { contents: results.flat(), unknownCosts };
+  const contents = results.flat();
+  const parsedTrips = contents.flatMap(csv => parseCSV(csv));
+  const ids = [...new Set(parsedTrips.map(trip => trip.id).filter(id => /^\d+$/.test(id)))];
+  const details: Record<string, TripStations> = {};
+  let missingDetails = parsedTrips.filter(trip => !/^\d+$/.test(trip.id)).length;
+  let completed = 0;
+  const text = (value: unknown) => {
+    if (typeof value !== 'string' && typeof value !== 'number') return null;
+    return String(value).trim() || null;
+  };
+  const fetchDetail = async (id: string, withService: boolean): Promise<Response> => {
+    const url = `${API}/tickets/${encodeURIComponent(id)}${withService ? '?serviceId=4' : ''}`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await limited(() => fetch(url, {
+          headers: { ...headers, Accept: 'application/json' }, signal: controller.signal, credentials: 'omit', cache: 'no-store',
+        }));
+        if ((response.status !== 429 && response.status < 500) || attempt === 2) return response;
+        const seconds = Number(response.headers.get('Retry-After'));
+        const delay = response.status === 429 && seconds > 0 ? Math.min(seconds * 1000, 10000) : 200 * 2 ** attempt;
+        await new Promise(resolve => setTimeout(resolve, delay));
+      } catch (error) {
+        if (controller.signal.aborted || attempt === 2) throw error;
+        await new Promise(resolve => setTimeout(resolve, 200 * 2 ** attempt));
+      }
+    }
+    throw new Error("No s'ha pogut obtenir el detall del trajecte.");
+  };
+  await runJobs(ids, async id => {
+    let response: Response;
+    try {
+      response = await fetchDetail(id, true);
+      if (response.status === 400 || response.status === 404) {
+        response = await fetchDetail(id, false);
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new SmouError("Smou ha rebutjat l'accés o la sessió ha caducat. Revisa les credencials i torna-ho a provar.", response.status);
+      }
+      if (!response.ok) {
+        missingDetails++;
+      } else {
+        const body: unknown = await response.json();
+        if (!body || typeof body !== 'object' ||
+            ('ticketId' in body && String(body.ticketId) !== id) || !('bicingDetails' in body) ||
+            !body.bicingDetails || typeof body.bicingDetails !== 'object') {
+          missingDetails++;
+        } else {
+          const bd = body.bicingDetails;
+          const get = (key: string) => key in bd ? text(Reflect.get(bd, key)) : null;
+          const stations: TripStations = {
+            startId: get('startStationId'), endId: get('endStationId'),
+            startName: get('startStationName'), endName: get('endStationName'),
+            bikeModel: get('bikeModel'), propulsionType: get('propulsionType'),
+          };
+          if (!stations.startId || !stations.endId) missingDetails++;
+          details[id] = stations;
+        }
+      }
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof SmouError && (error.status === 401 || error.status === 403))) throw error;
+      console.warn("No s'ha pogut obtenir un detall de trajecte", error);
+      missingDetails++;
+    }
+    completed++;
+    onProgress(90 + Math.floor(completed / ids.length * 10));
+  });
+  if (!ids.length) onProgress(100);
+  return { contents, unknownCosts, details, missingDetails };
 }

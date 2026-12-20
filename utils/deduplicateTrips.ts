@@ -3,6 +3,13 @@ import { normalizeBikeId } from './bikeTypes';
 
 const costRank = (trip: BicingTrip) => trip.cost === null ? 0 : trip.cost > 0 ? 2 : 1;
 
+const mergeDuplicates = (a: BicingTrip, b: BicingTrip): BicingTrip => {
+  const preferred = costRank(b) > costRank(a) ? b : a;
+  const other = preferred === b ? a : b;
+  const stations = preferred.stations?.startId && preferred.stations.endId ? preferred.stations : other.stations || preferred.stations;
+  return stations ? { ...preferred, stations } : preferred;
+};
+
 export const deduplicateTrips = (trips: BicingTrip[]): BicingTrip[] => {
   const byId = new Map<string, BicingTrip>();
   const withoutId: BicingTrip[] = [];
@@ -13,7 +20,7 @@ export const deduplicateTrips = (trips: BicingTrip[]): BicingTrip[] => {
       continue;
     }
     const existing = byId.get(trip.id);
-    if (!existing || costRank(trip) > costRank(existing)) byId.set(trip.id, trip);
+    byId.set(trip.id, existing ? mergeDuplicates(existing, trip) : trip);
   }
 
   const result: BicingTrip[] = [];
@@ -24,7 +31,7 @@ export const deduplicateTrips = (trips: BicingTrip[]): BicingTrip[] => {
     const key = bike && Number.isFinite(time) ? `${bike}:${time}` : null;
     const index = key === null ? undefined : byBikeAndStart.get(key);
     if (index !== undefined) {
-      if (costRank(trip) > costRank(result[index])) result[index] = trip;
+      result[index] = mergeDuplicates(result[index], trip);
     } else {
       if (key !== null) byBikeAndStart.set(key, result.length);
       result.push(trip);
