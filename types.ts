@@ -9,7 +9,7 @@ export interface BicingTrip {
   endDate: Date;
   bikeId: string; 
   durationMinutes: number;
-  cost: number;
+  cost: number | null;
   service: string; 
 }
 

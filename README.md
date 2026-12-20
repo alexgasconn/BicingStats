@@ -17,6 +17,7 @@ Inclou:
 *   ⚡ **Mecànica vs Elèctrica:** Analitza quin tipus de bici fas servir més.
 *   🕒 **Anàlisi d'hàbits:** Hores punta, dies preferits, estacionalitat mensual. **(Nou!)** Filtra per tipus de bici per veure com canvien els teus hàbits.
 *   🚲 **Flota:** Descobreix quines bicis has repetit més, cerca per ID i veu el teu "àlbum de cromos" de bicicletes.
+    El mapa de cobertura mostra el percentatge de números utilitzats per sèrie i una quadrícula de números possibles. No és un cens de bicicletes existents o actives.
 *   📋 **Llistat i Exportació:** Taula detallada amb tots els viatges, alertes per excessos de temps (>30min) i exportació a Excel net.
 *   💰 **Calculadora de costos:** Quant et costa realment cada viatge (incloent la quota anual i extres).
 
@@ -24,6 +25,10 @@ Inclou:
 
 **Tota la màgia passa al teu navegador.**
 Els fitxers Excel/CSV que puges **NO** s'envien a cap servidor. El processament és 100% *Client-Side*. Pots desconnectar internet abans de pujar el fitxer i l'aplicació seguirà funcionant perfectament. Les teves dades no surten mai del teu dispositiu.
+
+També pots importar tot l'historial disponible des de l'inici de Bicing (2007) directament des de Smou. El navegador envia el correu i la contrasenya directament a Smou per iniciar sessió; l'aplicació no els desa ni els envia a cap servidor propi. La sessió i els trajectes només es mantenen en memòria durant la importació. Aquesta opció necessita internet i utilitza una API interna de Smou, que pot canviar sense avís. Es comparen intervals i se subdivideixen si els resultats no coincideixen, però això no garanteix detectar tots els possibles truncaments de Smou. L'opció de pujar fitxers continua disponible.
+
+La importació comprova primer els anys sense trajectes i consulta els altres en intervals de dos mesos, amb un màxim de sis peticions simultànies. Si Smou no pot generar l'Excel d'algun interval curt, es recuperen els trajectes de la llista de Smou i s'avisa que el cost original és desconegut. Això pot afectar la detecció del tipus de bicicleta. El percentatge d'importació indica la proporció del període històric comprovat, no la proporció de trajectes descarregats.
 
 ## 🚀 Com col·laborar
 
@@ -38,6 +43,8 @@ El projecte està organitzat per ser fàcil d'entendre i estendre.
 *   `utils/`: Parsers per llegir els fitxers XLS/CSV bruts de Smou.
 *   `data/`: Dades estàtiques (IDs de bicis elèctriques/mecàniques).
 *   `types.ts`: Definicions de TypeScript.
+
+El mode de mostra incorpora tots els fitxers `.xlsx` de `data/` presents en iniciar Vite o compilar l'aplicació. Cal tornar a compilar i desplegar per actualitzar-los en producció. Aquests fitxers es distribueixen amb l'aplicació: no hi incloguis dades privades si el desplegament és públic. També es poden carregar manualment les exportacions Excel generades per l'aplicació.
 
 ### Instal·lació
 

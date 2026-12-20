@@ -1,4 +1,4 @@
-import { BicingTrip } from '../types';
+import type { BicingTrip } from '../types';
 
 // Helper: Normalize string (remove accents, lowercase)
 const normalize = (str: string) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -37,8 +37,9 @@ const parseDuration = (durStr: string): number => {
   return parseInt(clean) || 0;
 };
 
-const parseCost = (costStr: string): number => {
+const parseCost = (costStr: string): number | null => {
   if (!costStr) return 0;
+  if (costStr.trim() === 'N/D') return null;
   let clean = costStr.replace(/[€\s]/g, '');
   if (clean.includes(',')) {
     clean = clean.replace(/\./g, ''); 
@@ -66,8 +67,9 @@ export const parseCSV = (csvText: string): BicingTrip[] => {
     const hasInici = lineNorm.includes('inici');
     const hasLiquidacio = lineNorm.includes('liquidacio');
     const hasImport = lineNorm.includes('import');
+    const hasBikeId = lineNorm.includes('bici id');
 
-    if ((hasMatricula && hasInici) || (hasLiquidacio && hasInici) || (hasMatricula && hasImport)) {
+    if (((hasMatricula || hasBikeId) && hasInici) || (hasLiquidacio && hasInici) || (hasMatricula && hasImport)) {
       headerIndex = i;
       
       const lineRaw = lines[i];
@@ -87,8 +89,28 @@ export const parseCSV = (csvText: string): BicingTrip[] => {
     throw new Error("No s'ha trobat la capçalera (Matrícula, Data d'inici).");
   }
 
-  // Helper to split line respecting quotes (basic implementation)
-  const getCols = (line: string) => line.split(separator).map(c => c.trim().replace(/^"|"$/g, ''));
+  const getCols = (line: string) => {
+    const columns: string[] = [];
+    let value = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      if (line[i] === '"') {
+        if (quoted && line[i + 1] === '"') {
+          value += '"';
+          i++;
+        } else {
+          quoted = !quoted;
+        }
+      } else if (line[i] === separator && !quoted) {
+        columns.push(value.trim());
+        value = '';
+      } else {
+        value += line[i];
+      }
+    }
+    columns.push(value.trim());
+    return columns;
+  };
   
   const rawHeaders = getCols(lines[headerIndex]).map(h => normalize(h));
   
@@ -96,11 +118,12 @@ export const parseCSV = (csvText: string): BicingTrip[] => {
 
   const idxStart = getIdx(['inici', 'start']);
   const idxEnd = getIdx(['fi', 'end']);
-  const idxBike = getIdx(['matricula', 'bike']); 
+  const idxBike = getIdx(['matricula', 'bike', 'bici id']);
   const idxDuration = getIdx(['unitats', 'durada', 'tiempo', 'time']); // Smou header: "Unitats"
-  const idxCost = getIdx(['import', 'cost']);
+  const originalCostIdx = getIdx(['cost original']);
+  const idxCost = originalCostIdx !== -1 ? originalCostIdx : getIdx(['import', 'cost']);
   const idxService = getIdx(['servei', 'service']);
-  const idxLiquidacio = getIdx(['liquidacio', 'id']);
+  const idxLiquidacio = rawHeaders.findIndex(h => h.includes('liquidacio') || h === 'id');
 
   for (let i = headerIndex + 1; i < lines.length; i++) {
     const line = lines[i];

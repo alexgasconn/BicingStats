@@ -69,16 +69,13 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded }) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-        // Use Vite's glob import to get all xlsx files from the data folder
-        // This requires the project to be built with Vite (which supports import.meta.glob)
-        // We use eager: true to get the URL paths immediately
-        const globFiles = (import.meta as any).glob('../data/*.xlsx', { 
+        const globFiles = import.meta.glob<string>('../data/*.[xX][lL][sS][xX]', {
             eager: true, 
             query: '?url', 
             import: 'default' 
         });
 
-        const urls = Object.values(globFiles) as string[];
+        const urls = Object.values(globFiles);
 
         if (urls.length === 0) {
             throw new Error("No s'han trobat fitxers .xlsx a la carpeta data.");
@@ -93,7 +90,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded }) => {
             const data = new Uint8Array(arrayBuffer);
             const workbook = XLSX.read(data, { type: 'array' });
             
-            if (workbook.SheetNames.length === 0) return null;
+            if (workbook.SheetNames.length === 0) throw new Error("Un fitxer de mostra no té cap full.");
 
             const firstSheetName = workbook.SheetNames[0];
             const worksheet = workbook.Sheets[firstSheetName];
@@ -101,15 +98,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded }) => {
         });
 
         const results = await Promise.all(filePromises);
-        const validResults = results.filter((r): r is string => r !== null);
-        
-        if (validResults.length === 0) throw new Error("Els fitxers de mostra estan buits.");
-        
-        onDataLoaded(validResults);
+        onDataLoaded(results);
 
     } catch (error) {
         console.error("Sample load error", error);
-        setErrorMsg("No s'han pogut carregar les dades de mostra. Assegura't que hi ha fitxers .xlsx a la carpeta 'data'.");
+        setErrorMsg(error instanceof Error ? error.message : "No s'han pogut carregar les dades de mostra.");
     } finally {
         setLoading(false);
     }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FileUpload } from './components/FileUpload';
+import { SmouImport } from './components/SmouImport';
 import { Dashboard } from './components/Dashboard';
 import { parseCSV } from './utils/parser';
 import { BicingTrip } from './types';
@@ -75,6 +76,7 @@ const App: React.FC = () => {
                </p>
              </div>
              
+             <SmouImport onDataLoaded={handleDataLoaded} />
              <FileUpload onDataLoaded={handleDataLoaded} />
              
              {/* INSTRUCTIONS SECTION */}

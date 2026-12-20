@@ -37,7 +37,7 @@ const detectBikeType = (trip: BicingTrip, mecSet: Set<string>, elecSet: Set<stri
     // Note: In Tarifa d'Ús, mechanical also costs money. 
     // We assume if cost > 0.35 (base mech price) and short duration, it's definitively electric.
     // Or if cost > 0 and duration < 30 (User Rule).
-    if (trip.cost > 0 && trip.durationMinutes <= 30) return 'Elèctrica';
+    if (trip.cost !== null && trip.cost > 0 && trip.durationMinutes <= 30) return 'Elèctrica';
 
     // 3. ID Ranges Fallback
     if (idNum >= 3000 && idNum < 4000) return 'Elèctrica'; // Classic Electric

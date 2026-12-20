@@ -28,7 +28,7 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff })
     if (mecSet.has(cleanId)) return 'Mecànica';
     
     // 2. Heuristic: Cost > 0 & Duration <= 30 => Electric
-    if (trip.cost > 0 && trip.durationMinutes <= 30) return 'Elèctrica';
+    if (trip.cost !== null && trip.cost > 0 && trip.durationMinutes <= 30) return 'Elèctrica';
     
     // 3. Fallback ID Ranges
     if (idNum >= 3000 && idNum < 4000) return 'Elèctrica';
@@ -111,7 +111,7 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff })
       'Bici ID': t.bikeId,
       'Tipus': getBikeType(t),
       'Cost Calc. (€)': getCalculatedCost(t).toFixed(2),
-      'Cost Original (€)': t.cost.toFixed(2)
+      'Cost Original (€)': t.cost === null ? 'N/D' : t.cost.toFixed(2)
     }));
 
     const ws = XLSX.utils.json_to_sheet(data);

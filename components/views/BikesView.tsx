@@ -3,6 +3,7 @@ import { BicingStats, BikeStat } from '../../types';
 import { StatCard } from '../StatCard';
 import { Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart } from 'recharts';
 import bicingIds from '../../data/bicing_ids';
+import { coverageLevels, getBikeCounts, getCoverageLevel } from '../../utils/fleetCoverage';
 
 // Extend Stats type locally to include the new fields from the hook
 interface ExtendedBicingStats extends BicingStats {
@@ -203,7 +204,7 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
                                             <td className="p-3 text-right text-gray-500">{trip.startDate.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</td>
                                             <td className="p-3 text-right font-bold text-gray-800">{trip.durationMinutes}'</td>
                                             <td className="p-3 text-right text-gray-500">
-                                                {trip.cost > 0 ? (
+                                                {trip.cost !== null && trip.cost > 0 ? (
                                                     <span className="font-bold text-red-600">{trip.cost.toFixed(2)}€</span>
                                                 ) : (
                                                     <span className="text-gray-300">-</span>
@@ -225,19 +226,12 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
 // 2. Fleet Matrix Modal (NUMERIC)
 const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = ({ stats, onClose }) => {
     // State: { level: 100(thousands) | 10(hundreds) | 1(units), focus: number(start of range) }
-    const [viewState, setViewState] = useState<{ level: 100 | 10 | 1; focus: number }>({ level: 100, focus: 0 });
+    const [viewState, setViewState] = useState<{ level: 100 | 10 | 1 | 'all'; focus: number }>({ level: 100, focus: 0 });
     
-    const maxSeen = stats.maxBikeId;
-    const maxCeiling = Math.ceil((maxSeen + 100) / 1000) * 1000;
-
-    const bikeMap = useMemo(() => {
-        const map = new Map<number, number>();
-        stats.allBikes.forEach(b => {
-            const id = parseInt(b.id);
-            if (!isNaN(id)) map.set(id, b.count);
-        });
-        return map;
-    }, [stats.allBikes]);
+    const bikeMap: Map<number, number> = useMemo(() => getBikeCounts(stats.allBikes), [stats.allBikes]);
+    const maxKnownId = Math.max(...bicingIds.mecaniques.map(Number), ...bicingIds.electriques.map(Number));
+    const maxSeen = Array.from(bikeMap.keys()).reduce((max, id) => Math.max(max, id), maxKnownId);
+    const maxCeiling = Math.ceil((maxSeen + 1) / 1000) * 1000;
 
     // Level 100: Thousands
     const renderThousands = () => {
@@ -251,11 +245,7 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
             for(let i=startId; i<=endId; i++) if(bikeMap.has(i)) found++;
             const percent = ((found / 1000) * 100).toFixed(1);
             
-            let bgClass = "bg-gray-50 text-gray-400";
-            if (found > 0) bgClass = "bg-red-50 text-red-800 border-red-200";
-            if (found > 100) bgClass = "bg-red-100 text-red-900 border-red-300";
-            if (found > 300) bgClass = "bg-red-200 text-bicing border-red-400";
-            if (found > 500) bgClass = "bg-bicing text-white border-red-700";
+            const bgClass = getCoverageLevel(found, 1000).className;
 
             blocks.push(
                 <div key={k} onClick={() => setViewState({ level: 10, focus: startId })} className={`aspect-[3/2] rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all hover:scale-105 hover:shadow-lg relative overflow-hidden group ${bgClass} ${found === 0 ? 'border-dashed border-gray-200 hover:border-gray-300' : ''}`}>
@@ -278,10 +268,7 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
             let found = 0;
             for(let i=startId; i<=startId+99; i++) if(bikeMap.has(i)) found++;
             
-            let bgClass = "bg-gray-50 text-gray-400";
-            if (found > 0) bgClass = "bg-red-50 text-red-800 border-red-100";
-            if (found > 10) bgClass = "bg-red-200 text-red-900 border-red-300";
-            if (found > 30) bgClass = "bg-bicing text-white border-red-600";
+            const bgClass = getCoverageLevel(found, 100).className;
 
             blocks.push(
                 <div key={h} onClick={() => setViewState({ level: 1, focus: startId })} className={`p-4 rounded-xl border flex flex-col items-center justify-center cursor-pointer transition-all hover:scale-105 relative group ${bgClass} ${found === 0 ? 'border-dashed border-gray-200' : ''}`}>
@@ -323,6 +310,38 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
         )
     };
 
+    const renderAll = () => (
+        <div className="space-y-6">
+            <div className="bg-white p-4 rounded-xl border border-gray-200">
+                <h2 className="font-bold text-lg">Quadrícula completa de números</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                    Els números vermells són bicis utilitzades en el període seleccionat; els grisos no s'han trobat al teu historial.
+                    És una quadrícula de números possibles, no un cens de la flota activa: alguns números poden no correspondre a cap bici.
+                </p>
+                <p className="text-sm font-bold mt-2">{bikeMap.size} números utilitzats en aquest període</p>
+            </div>
+            {Array.from({ length: maxCeiling / 1000 }, (_, block) => {
+                const start = block * 1000;
+                return (
+                    <section key={start} className="bg-white p-4 rounded-xl border border-gray-200">
+                        <h3 className="font-bold text-sm mb-3">{start}–{start + 999}</h3>
+                        <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(12px, 1fr))' }}>
+                            {Array.from({ length: 1000 }, (_, offset) => {
+                                const id = start + offset;
+                                const count = bikeMap.get(id) || 0;
+                                return (
+                                    <div key={id} role="img" aria-label={`Bici ${id}: ${count} viatges`}
+                                        title={`#${id}: ${count} viatges`}
+                                        className={`aspect-square rounded-sm ${count ? 'bg-red-600' : 'bg-gray-200'}`} />
+                                );
+                            })}
+                        </div>
+                    </section>
+                );
+            })}
+        </div>
+    );
+
     return (
         <div className="fixed inset-0 z-50 flex flex-col bg-gray-50 animate-in fade-in duration-200">
             <div className="bg-white border-b border-gray-200 p-4 shadow-md z-20 sticky top-0 flex justify-between items-center">
@@ -330,17 +349,34 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
                     <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">✕</button>
                     <div className="flex items-center gap-2 text-sm">
                         <button onClick={() => setViewState({level: 100, focus: 0})} className={`font-bold ${viewState.level === 100 ? 'text-black cursor-default' : 'text-bicing hover:underline'}`}>Total</button>
-                        {viewState.level < 100 && <><span className="text-gray-300">/</span><button onClick={() => setViewState({level: 10, focus: Math.floor(viewState.focus / 1000) * 1000})} className={`font-bold ${viewState.level === 10 ? 'text-black' : 'text-bicing hover:underline'}`}>{Math.floor(viewState.focus / 1000)}000s</button></>}
+                        {(viewState.level === 10 || viewState.level === 1) && <><span className="text-gray-300">/</span><button onClick={() => setViewState({level: 10, focus: Math.floor(viewState.focus / 1000) * 1000})} className={`font-bold ${viewState.level === 10 ? 'text-black' : 'text-bicing hover:underline'}`}>{Math.floor(viewState.focus / 1000)}000s</button></>}
                         {viewState.level === 1 && <><span className="text-gray-300">/</span><span className="font-bold text-black">{viewState.focus}s</span></>}
+                        {viewState.level === 'all' && <><span className="text-gray-300">/</span><span className="font-bold text-black">Quadrícula completa</span></>}
                     </div>
                 </div>
                 <div className="text-xs text-gray-500 font-mono hidden md:block">{stats.uniqueBikes} úniques</div>
             </div>
             <div className="flex-1 overflow-auto bg-gray-50 p-4 md:p-8">
                 <div className="max-w-6xl mx-auto">
+                    {viewState.level !== 'all' && (
+                        <div className="mb-6 space-y-3">
+                            {viewState.level !== 1 ? (
+                                <>
+                                    <p className="text-sm text-gray-600">Percentatge de números utilitzats en cada sèrie, no de la flota activa.</p>
+                                    <div className="flex flex-wrap gap-2" aria-label="Llegenda de cobertura">
+                                        {coverageLevels.map(level => <span key={level.label} className={`rounded border px-2 py-1 text-xs font-bold ${level.className}`}>{level.label}</span>)}
+                                    </div>
+                                </>
+                            ) : <p className="text-sm text-gray-600">Els tons vermells indiquen quants viatges has fet amb cada bici.</p>}
+                            <button onClick={() => setViewState({ level: 'all', focus: 0 })} className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-gray-700">
+                                Veure quadrícula completa
+                            </button>
+                        </div>
+                    )}
                     {viewState.level === 100 && renderThousands()}
                     {viewState.level === 10 && renderHundreds()}
                     {viewState.level === 1 && renderUnits()}
+                    {viewState.level === 'all' && renderAll()}
                 </div>
             </div>
         </div>
@@ -426,7 +462,7 @@ export const BikesView: React.FC<BikesViewProps> = ({ stats }) => {
               <span className="text-2xl font-black text-gray-900">{stats.uniqueBikes}</span>
           </div>
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Cobertura</span>
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider" title="Bicis úniques dividides per l'ID més alt; no és el percentatge de la flota activa">Cobertura estimada</span>
               <span className="text-2xl font-black text-bicing">{coveragePercent}%</span>
           </div>
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col">
