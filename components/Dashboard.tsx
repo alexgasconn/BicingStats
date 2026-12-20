@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BicingTrip, TariffRules } from '../types';
 import { FilterBar } from './FilterBar';
 import { useBicingStats } from '../hooks/useBicingStats';
+import { classifyBikes, readBikeTypes, writeBikeTypes } from '../utils/bikeTypes';
 
 // Views
 import { WrappedView } from './views/WrappedView';
@@ -62,6 +63,28 @@ const TARIFFS: Record<string, TariffRules> = {
 export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }) => {
   const [activeTab, setActiveTab] = useState<TabType>('wrapped');
   const [selectedTariffKey, setSelectedTariffKey] = useState<string>('plana');
+  const [storedTypes] = useState(() => {
+    try {
+      return { types: readBikeTypes(window.localStorage), error: null };
+    } catch (error) {
+      console.error("No s'han pogut llegir els tipus de bici desats", error);
+      return { types: {}, error: "No s'han pogut llegir els tipus de bici desats. No es desaran canvis en aquesta sessió." };
+    }
+  });
+  const bikeTypes = useMemo(() => classifyBikes(allTrips, storedTypes.types), [allTrips, storedTypes]);
+
+  useEffect(() => {
+    if (storedTypes.error) {
+      alert(storedTypes.error);
+      return;
+    }
+    try {
+      writeBikeTypes(window.localStorage, bikeTypes);
+    } catch (error) {
+      console.error("No s'han pogut desar els tipus de bici", error);
+      alert("No s'han pogut desar els tipus de bici al navegador.");
+    }
+  }, [bikeTypes, storedTypes]);
   
   const currentTariff = TARIFFS[selectedTariffKey];
 
@@ -82,7 +105,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
   const [filterEnd, setFilterEnd] = useState(maxDate);
 
   // Use Custom Hook for all the heavy lifting (Global Stats)
-  const stats = useBicingStats(allTrips, filterStart, filterEnd, currentTariff, 'all');
+  const stats = useBicingStats(allTrips, filterStart, filterEnd, currentTariff, bikeTypes, 'all');
 
   // Filter raw trips for the list view
   const filteredTrips = useMemo(() => {
@@ -203,6 +226,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
               trips={allTrips}
               startDate={filterStart}
               endDate={filterEnd}
+              bikeTypes={bikeTypes}
             />
             )}
 
@@ -211,7 +235,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
             )}
 
             {activeTab === 'table' && (
-            <TripsTableView trips={filteredTrips} tariff={currentTariff} />
+            <TripsTableView trips={filteredTrips} tariff={currentTariff} bikeTypes={bikeTypes} />
             )}
         </div>
 

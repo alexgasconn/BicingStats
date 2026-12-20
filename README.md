@@ -30,6 +30,8 @@ També pots importar tot l'historial disponible des de l'inici de Bicing (2007) 
 
 La importació comprova primer els anys sense trajectes i consulta els altres en intervals de dos mesos, amb un màxim de sis peticions simultànies. Si Smou no pot generar l'Excel d'algun interval curt, es recuperen els trajectes de la llista de Smou i s'avisa que el cost original és desconegut. Això pot afectar la detecció del tipus de bicicleta. El percentatge d'importació indica la proporció del període històric comprovat, no la proporció de trajectes descarregats.
 
+Els tipus de bicicleta estimats es desen a l'emmagatzematge local del navegador per reutilitzar-los en futures importacions. No es desen els trajectes. Es poden eliminar esborrant les dades del lloc al navegador.
+
 ## 🚀 Com col·laborar
 
 El projecte està organitzat per ser fàcil d'entendre i estendre.
@@ -46,7 +48,7 @@ El projecte està organitzat per ser fàcil d'entendre i estendre.
 
 El mode de mostra incorpora tots els fitxers `.xlsx` de `data/` presents en iniciar Vite o compilar l'aplicació. Cal tornar a compilar i desplegar per actualitzar-los en producció. Aquests fitxers es distribueixen amb l'aplicació: no hi incloguis dades privades si el desplegament és públic. També es poden carregar manualment les exportacions Excel generades per l'aplicació.
 
-El tipus de bici es calcula a partir dels IDs coneguts i, quan no n'hi ha prou, del cost i de l'ID del trajecte. És una estimació: la quadrícula marca com a mixtos els números classificats de totes dues maneres en el període seleccionat.
+En carregar dades, els registres amb la mateixa bicicleta i hora exacta d'inici es consideren duplicats i es conserva el de pagament, si n'hi ha. El tipus és únic per número i s'estima amb les llistes d'IDs coneguts i després amb els imports originals de la tarifa plana. Un import positiu en un trajecte de fins a 30 minuts es considera elèctric, inclosos imports històrics diferents de 0,35 €; per als trajectes més llargs es comparen els imports amb els suplements de la tarifa. Un import elèctric té prioritat sobre un de mecànic; si no hi ha evidència reconeguda, s'assumeix elèctrica. La classificació utilitza tot l'historial carregat i l'evidència desada, independentment del filtre de dates o de la tarifa escollida per calcular costos. És una estimació, no una identificació oficial.
 
 ### Instal·lació
 

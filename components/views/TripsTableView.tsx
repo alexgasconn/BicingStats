@@ -1,45 +1,25 @@
 import React, { useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { BicingTrip, TariffRules } from '../../types';
-import bicingIds from '../../data/bicing_ids';
+import { getBikeType } from '../../utils/bikeTypes';
+import type { BikeTypes } from '../../utils/bikeTypes';
 
 interface TripsTableViewProps {
   trips: BicingTrip[];
   tariff: TariffRules;
+  bikeTypes: BikeTypes;
 }
 
 type SortKey = 'startDate' | 'endDate' | 'durationMinutes' | 'cost' | 'bikeId' | 'type';
 type SortDirection = 'asc' | 'desc';
 
-export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff }) => {
+export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff, bikeTypes }) => {
   const [sortKey, setSortKey] = useState<SortKey>('startDate');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
-  // Logic to classify bike (Duplicated for view isolation, but matching hook logic)
-  const mecSet = useMemo(() => new Set(bicingIds.mecaniques), []);
-  const elecSet = useMemo(() => new Set(bicingIds.electriques), []);
-
-  const getBikeType = (trip: BicingTrip) => {
-    const cleanId = trip.bikeId.replace(/\D/g, '');
-    const idNum = parseInt(cleanId) || 0;
-    
-    // 1. Known IDs
-    if (elecSet.has(cleanId)) return 'Elèctrica';
-    if (mecSet.has(cleanId)) return 'Mecànica';
-    
-    // 2. Heuristic: Cost > 0 & Duration <= 30 => Electric
-    if (trip.cost !== null && trip.cost > 0 && trip.durationMinutes <= 30) return 'Elèctrica';
-    
-    // 3. Fallback ID Ranges
-    if (idNum >= 3000 && idNum < 4000) return 'Elèctrica';
-    if (idNum >= 8000) return 'Elèctrica';
-    
-    return 'Mecànica';
-  };
-
   // Logic to calculate COST based on CURRENT TARIFF
   const getCalculatedCost = (trip: BicingTrip) => {
-    const type = getBikeType(trip);
+    const type = getBikeType(trip.bikeId, bikeTypes);
     const duration = trip.durationMinutes;
     const isElec = type === 'Elèctrica';
     
@@ -76,8 +56,8 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff })
       }
 
       if (sortKey === 'type') {
-         valA = getBikeType(a);
-         valB = getBikeType(b);
+         valA = getBikeType(a.bikeId, bikeTypes);
+         valB = getBikeType(b.bikeId, bikeTypes);
       }
 
       if (valA instanceof Date) valA = valA.getTime();
@@ -92,7 +72,7 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff })
       if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [trips, sortKey, sortDirection, tariff]); // Re-sort if tariff changes
+  }, [trips, sortKey, sortDirection, tariff, bikeTypes]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -109,7 +89,7 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff })
       'Data Fi': t.endDate.toLocaleString('ca-ES'),
       'Durada (min)': t.durationMinutes,
       'Bici ID': t.bikeId,
-      'Tipus': getBikeType(t),
+      'Tipus': getBikeType(t.bikeId, bikeTypes),
       'Cost Calc. (€)': getCalculatedCost(t).toFixed(2),
       'Cost Original (€)': t.cost === null ? 'N/D' : t.cost.toFixed(2)
     }));
@@ -172,7 +152,7 @@ export const TripsTableView: React.FC<TripsTableViewProps> = ({ trips, tariff })
                 <tbody className="divide-y divide-gray-100">
                    {sortedTrips.map((trip) => {
                       const calculatedCost = getCalculatedCost(trip);
-                      const type = getBikeType(trip);
+                      const type = getBikeType(trip.bikeId, bikeTypes);
                       const isElectric = type === 'Elèctrica';
 
                       return (

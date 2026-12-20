@@ -3,11 +3,13 @@ import { BicingTrip, TariffRules } from '../../types';
 import { Charts } from '../Charts';
 import { Heatmap } from '../Heatmap';
 import { useBicingStats } from '../../hooks/useBicingStats';
+import type { BikeTypes } from '../../utils/bikeTypes';
 
 interface EvolutionViewProps {
   trips: BicingTrip[];
   startDate: string;
   endDate: string;
+  bikeTypes: BikeTypes;
 }
 
 const DEFAULT_TARIFF: TariffRules = {
@@ -21,11 +23,11 @@ const DEFAULT_TARIFF: TariffRules = {
   maxPrice: 5.00
 };
 
-export const EvolutionView: React.FC<EvolutionViewProps> = ({ trips, startDate, endDate }) => {
+export const EvolutionView: React.FC<EvolutionViewProps> = ({ trips, startDate, endDate, bikeTypes }) => {
   const [bikeFilter, setBikeFilter] = useState<'all' | 'mecanica' | 'electrica'>('all');
 
   // We calculate stats locally for this view to support the filter without affecting global stats
-  const stats = useBicingStats(trips, startDate, endDate, DEFAULT_TARIFF, bikeFilter);
+  const stats = useBicingStats(trips, startDate, endDate, DEFAULT_TARIFF, bikeTypes, bikeFilter);
 
   return (
     <div className="animate-in slide-in-from-bottom-4 fade-in duration-500 space-y-8">
@@ -55,7 +57,7 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({ trips, startDate, 
       </div>
 
       <div className="text-center text-sm text-gray-400">
-        Mostrant dades de <strong>{stats.totalTrips}</strong> viatges. El tipus de bici és estimat segons l'ID i el cost del trajecte.
+        Mostrant dades de <strong>{stats.totalTrips}</strong> viatges. El tipus de bici s'estima amb les llistes i el cost original de tot l'historial carregat.
       </div>
       
       {/* 1. Charts (Time Evolution, Seasonality, Hours) */}

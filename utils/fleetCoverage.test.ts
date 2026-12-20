@@ -24,7 +24,7 @@ test('maps prefixed and padded IDs to the same bike and ignores invalid IDs', ()
     { id: '9007199254740992', count: 1, mechanical: 1, electric: 0 },
   ]);
   assert.deepEqual([...counts], [[42, { count: 5, mechanical: 2, electric: 3 }]]);
-  assert.equal(getBikeCategory(counts.get(42)).label, 'Tipus mixt');
+  assert.equal(getBikeCategory(counts.get(42)).label, 'Elèctrica');
   assert.equal(getBikeCategory({ mechanical: 1, electric: 0 }).label, 'Mecànica');
   assert.equal(getBikeCategory({ mechanical: 0, electric: 1 }).label, 'Elèctrica');
   assert.equal(getBikeCategory(undefined).label, 'No utilitzada');

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { BicingTrip, BicingStats, BikeStat, DayStat, DestinyBike, TariffRules } from '../types';
-import bicingIds from '../data/bicing_ids';
+import { getBikeType, normalizeBikeId } from '../utils/bikeTypes';
+import type { BikeTypes } from '../utils/bikeTypes';
 import { addTripType, getTripTypeCounts } from '../utils/tripBreakdown';
 import type { TripTypeCounts } from '../types';
 
@@ -24,28 +25,6 @@ const formatShortDate = (date: Date) => {
 
 const formatDateCA = (date: Date) => {
   return date.toLocaleDateString('ca-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-};
-
-// --- LOGIC: DETECT TYPE ---
-const detectBikeType = (trip: BicingTrip, mecSet: Set<string>, elecSet: Set<string>): 'Elèctrica' | 'Mecànica' => {
-    const cleanId = trip.bikeId.replace(/\D/g, '');
-    const idNum = parseInt(cleanId) || 0;
-
-    // 1. Strict ID Check
-    if (elecSet.has(cleanId)) return 'Elèctrica';
-    if (mecSet.has(cleanId)) return 'Mecànica';
-
-    // 2. User Heuristic: "Si té import i menys de 30 min -> Elèctrica"
-    // Note: In Tarifa d'Ús, mechanical also costs money. 
-    // We assume if cost > 0.35 (base mech price) and short duration, it's definitively electric.
-    // Or if cost > 0 and duration < 30 (User Rule).
-    if (trip.cost !== null && trip.cost > 0 && trip.durationMinutes <= 30) return 'Elèctrica';
-
-    // 3. ID Ranges Fallback
-    if (idNum >= 3000 && idNum < 4000) return 'Elèctrica'; // Classic Electric
-    if (idNum >= 8000) return 'Elèctrica'; // New Electric
-    
-    return 'Mecànica';
 };
 
 // --- LOGIC: CALCULATE COST ---
@@ -79,6 +58,7 @@ export const useBicingStats = (
     filterStart: string, 
     filterEnd: string,
     tariff: TariffRules,
+    bikeTypes: BikeTypes,
     bikeTypeFilter: 'all' | 'mecanica' | 'electrica' = 'all'
 ): BicingStats & { 
     idHistogram: { range: string; count: number; fullRange: string; binStart: number }[];
@@ -87,10 +67,6 @@ export const useBicingStats = (
 } => {
 
     return useMemo(() => {
-        // 0. Prepare Lookup Sets for O(1) access
-        const mecSet = new Set(bicingIds.mecaniques);
-        const elecSet = new Set(bicingIds.electriques);
-
         // 1. Filter trips
         const [sY, sM, sD] = filterStart.split('-').map(Number);
         const [eY, eM, eD] = filterEnd.split('-').map(Number);
@@ -146,7 +122,7 @@ export const useBicingStats = (
             const idNum = parseInt(bikeIdClean) || 0;
 
             // --- TYPE DETECTION ---
-            const typeStr = detectBikeType(t, mecSet, elecSet);
+            const typeStr = getBikeType(t.bikeId, bikeTypes);
             const isElectric = typeStr === 'Elèctrica';
 
             // --- FILTER BY TYPE ---
@@ -191,15 +167,16 @@ export const useBicingStats = (
             }
 
             // Bike Stats
-            if (!bikeUsage[t.bikeId]) {
-                bikeUsage[t.bikeId] = { count: 0, mechanical: 0, electric: 0, minutes: 0, usageDates: [], trips: [] };
+            const bikeKey = normalizeBikeId(t.bikeId) || t.bikeId;
+            if (!bikeUsage[bikeKey]) {
+                bikeUsage[bikeKey] = { count: 0, mechanical: 0, electric: 0, minutes: 0, usageDates: [], trips: [] };
             }
-            bikeUsage[t.bikeId].count++;
-            if (isElectric) bikeUsage[t.bikeId].electric++;
-            else bikeUsage[t.bikeId].mechanical++;
-            bikeUsage[t.bikeId].minutes += t.durationMinutes;
-            bikeUsage[t.bikeId].usageDates.push(t.startDate);
-            bikeUsage[t.bikeId].trips.push({ ...t, cost: realCost }); // Store calculated cost
+            bikeUsage[bikeKey].count++;
+            if (isElectric) bikeUsage[bikeKey].electric++;
+            else bikeUsage[bikeKey].mechanical++;
+            bikeUsage[bikeKey].minutes += t.durationMinutes;
+            bikeUsage[bikeKey].usageDates.push(t.startDate);
+            bikeUsage[bikeKey].trips.push({ ...t, cost: realCost }); // Store calculated cost
     
             const d = t.startDate;
             const hour = d.getHours();
@@ -407,15 +384,15 @@ export const useBicingStats = (
             .sort((a,b) => a.binStart - b.binStart);
 
         const generationStats = [
-            { name: "Mecàniques (Originals)", count: genMec, color: "#991b1b" }, 
-            { name: "Elèctriques (Clàssiques)", count: genElecOld, color: "#ca8a04" }, 
-            { name: "Elèctriques (Nova Flota)", count: genElecNew, color: "#16a34a" }, 
+            { name: "Mecàniques", count: genMec, color: "#991b1b" },
+            { name: "Elèctriques (ID < 8000)", count: genElecOld, color: "#ca8a04" },
+            { name: "Elèctriques (ID ≥ 8000)", count: genElecNew, color: "#16a34a" },
         ];
 
         const achievements = [
             { id: 'explorer', icon: '🌍', title: 'Explorador', desc: 'Utilitzar 50 bicis diferents', unlocked: uniqueBikes >= 50, progress: `${Math.min(uniqueBikes, 50)}/50` },
             { id: 'veteran', icon: '🦖', title: 'Veterà', desc: 'Trobar una bici < ID 1000', unlocked: minBikeId > 0 && minBikeId < 1000, progress: minBikeId > 0 && minBikeId < 1000 ? 'Trobat' : 'Pendent' },
-            { id: 'futurist', icon: '⚡', title: 'Futurista', desc: 'Provar la nova flota (IDs +8000)', unlocked: genElecNew > 0, progress: genElecNew > 0 ? 'Desbloquejat' : 'Pendent' },
+            { id: 'futurist', icon: '⚡', title: 'Futurista', desc: 'Fer servir una elèctrica amb ID +8000', unlocked: genElecNew > 0, progress: genElecNew > 0 ? 'Desbloquejat' : 'Pendent' },
             { id: 'loyal', icon: '🐕', title: 'Fidel', desc: 'Repetir bici 10+ vegades', unlocked: repeatedBikes > 10, progress: `${Math.min(repeatedBikes, 10)}/10` },
             { id: 'marathon', icon: '🏃', title: 'Marató', desc: 'Un viatge > 45 minuts', unlocked: longestTrips.length > 0 && longestTrips[0].durationMinutes >= 45, progress: longestTrips.length > 0 ? `${longestTrips[0].durationMinutes}m / 45m` : '0m' },
             { id: 'nightowl', icon: '🦉', title: 'Nocturn', desc: 'Viatjar de matinada (0-5h)', unlocked: tripsByHour.slice(0, 5).some(h => h.count > 0), progress: tripsByHour.slice(0, 5).reduce((acc, curr) => acc + curr.count, 0) > 0 ? 'Sí' : 'Mai' },
@@ -431,5 +408,5 @@ export const useBicingStats = (
           topDays, longestTrips, destinyBikes: sortedDestinyBikes, avgIdByMonth, maxBikeId, minBikeId,
           idHistogram, generationStats, achievements
         };
-      }, [trips, filterStart, filterEnd, tariff, bikeTypeFilter]);
+      }, [trips, filterStart, filterEnd, tariff, bikeTypes, bikeTypeFilter]);
 }

@@ -39,11 +39,9 @@ export const bikeCategories = {
   unused: { label: 'No utilitzada', className: 'bg-gray-200 text-gray-500' },
   mechanical: { label: 'Mecànica', className: 'bg-red-600 text-white' },
   electric: { label: 'Elèctrica', className: 'bg-yellow-400 text-gray-900' },
-  mixed: { label: 'Tipus mixt', className: 'bg-purple-600 text-white' },
 } as const;
 
 export const getBikeCategory = (counts?: TripTypeCounts) => {
   if (!counts || (!counts.mechanical && !counts.electric)) return bikeCategories.unused;
-  if (counts.mechanical && counts.electric) return bikeCategories.mixed;
   return counts.electric ? bikeCategories.electric : bikeCategories.mechanical;
 };

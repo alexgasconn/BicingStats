@@ -26,8 +26,6 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
     // Derived Stats
     const totalDaysSpan = Math.max(1, Math.round((bike.lastUsed.getTime() - bike.firstUsed.getTime()) / (1000 * 3600 * 24)));
     const avgDuration = Math.round(bike.minutes / bike.count);
-    const idStr = bike.id.replace(/\D/g, '');
-    const idNum = parseInt(idStr) || 0;
     
     // Global Comparison
     const diffGlobal = avgDuration - stats.averageTime;
@@ -61,30 +59,7 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
     const maxDayVal = Math.max(...days);
     const favDay = dayNames[days.indexOf(maxDayVal)];
 
-    // Estimate Generation (Using JSON first)
-    const mecSet = new Set(bicingIds.mecaniques);
-    const elecSet = new Set(bicingIds.electriques);
-    
-    let generation = "Desconeguda";
-    let genColor = "bg-gray-100 text-gray-600";
-    
-    if (mecSet.has(idStr)) {
-        generation = "Mecànica (Confirmada)";
-        genColor = "bg-red-100 text-red-800";
-    } else if (elecSet.has(idStr)) {
-         if (idNum >= 8000) {
-            generation = "Elèctrica (Nova Flota)";
-            genColor = "bg-green-100 text-green-800";
-         } else {
-            generation = "Elèctrica (Confirmada)";
-            genColor = "bg-yellow-100 text-yellow-800";
-         }
-    } else {
-        // Fallback Logic
-        if (idNum > 0 && idNum < 3000) { generation = "Mecànica (Probable)"; genColor = "bg-red-50 text-red-600"; }
-        else if (idNum >= 3000 && idNum < 8000) { generation = "Elèctrica (Clàssica?)"; genColor = "bg-yellow-50 text-yellow-600"; }
-        else if (idNum >= 8000) { generation = "Elèctrica (Nova?)"; genColor = "bg-green-50 text-green-600"; }
-    }
+    const category = getBikeCategory(bike);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -94,8 +69,8 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
                 <div className="w-full md:w-1/3 bg-gray-50 p-6 md:p-8 border-b md:border-b-0 md:border-r border-gray-200 flex flex-col justify-between">
                     <div>
                         <div className="flex justify-between items-start mb-6">
-                            <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wide border ${genColor} bg-white`}>
-                                {generation}
+                            <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wide border ${category.className}`}>
+                                {category.label}
                             </span>
                              <button onClick={onClose} className="md:hidden text-gray-400 p-1">
                                 ✕
@@ -322,9 +297,8 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
             <div className="bg-white p-4 rounded-xl border border-gray-200">
                 <h2 className="font-bold text-lg">Quadrícula completa de números</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                    Els colors indiquen el tipus estimat en els viatges del període; els números grisos no s'han trobat al teu historial.
+                    Els colors indiquen el tipus estimat amb tot l'historial carregat; els números grisos no s'han trobat en aquest període.
                     És una quadrícula de números possibles, no un cens de la flota activa: alguns números poden no correspondre a cap bici.
-                    El tipus mixt indica que el mateix número s'ha classificat de les dues maneres.
                 </p>
                 <p className="text-sm font-bold mt-2">{bikeMap.size} números utilitzats en aquest període</p>
                 <div className="mt-3">{typeLegend}</div>
@@ -380,7 +354,7 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
                                 </>
                             ) : (
                                 <>
-                                    <p className="text-sm text-gray-600">Tipus estimat segons els trajectes del període; el tipus mixt indica classificacions diferents per al mateix número.</p>
+                                    <p className="text-sm text-gray-600">Tipus estimat amb tot l'historial carregat.</p>
                                     {typeLegend}
                                 </>
                             )}

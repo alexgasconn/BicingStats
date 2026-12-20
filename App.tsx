@@ -4,6 +4,7 @@ import { SmouImport } from './components/SmouImport';
 import { Dashboard } from './components/Dashboard';
 import { parseCSV } from './utils/parser';
 import { BicingTrip } from './types';
+import { deduplicateTrips } from './utils/deduplicateTrips';
 
 const App: React.FC = () => {
   const [trips, setTrips] = useState<BicingTrip[] | null>(null);
@@ -23,25 +24,7 @@ const App: React.FC = () => {
         return;
       }
 
-      // 2. Deduplicate
-      // We prioritize the ID provided by Smou (Número liquidació).
-      // If the parser gave a generic 'row-X' ID, we generate a composite ID to be safer during merge.
-      const uniqueTripsMap = new Map<string, BicingTrip>();
-
-      allTrips.forEach(trip => {
-        let uniqueId = trip.id;
-        
-        // If ID is generic (parser fallback), create a composite key: Date + BikeID
-        if (trip.id.startsWith('row-')) {
-          uniqueId = `${trip.startDate.getTime()}-${trip.bikeId}`;
-        }
-
-        if (!uniqueTripsMap.has(uniqueId)) {
-          uniqueTripsMap.set(uniqueId, trip);
-        }
-      });
-
-      const uniqueTrips = Array.from(uniqueTripsMap.values());
+      const uniqueTrips = deduplicateTrips(allTrips);
 
       // Optional: Inform user if duplicates were removed
       if (uniqueTrips.length < allTrips.length) {
