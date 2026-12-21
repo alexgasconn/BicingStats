@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import type { Station } from '../utils/stations';
 
 type Usage = { id: string; name: string; starts: number; ends: number; station?: Station };
+const cartoKey = import.meta.env.VITE_CARTO_API_KEY?.trim() || '';
 
 export const StationMap: React.FC<{
   stations: Station[];
@@ -20,13 +21,21 @@ export const StationMap: React.FC<{
     if (!container.current) return;
     const map = L.map(container.current).setView([41.3888, 2.159], 12);
     mapRef.current = map;
-    const tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    layerRef.current = L.layerGroup().addTo(map);
+    return () => { map.remove(); mapRef.current = null; layerRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    setTileError(false);
+    const keyParam = cartoKey ? `?key=${encodeURIComponent(cartoKey)}` : '';
+    const tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}{r}.png${keyParam}`, {
       subdomains: 'abcd', maxZoom: 20,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     }).addTo(map);
     tiles.on('tileerror', () => setTileError(true));
-    layerRef.current = L.layerGroup().addTo(map);
-    return () => { map.remove(); mapRef.current = null; layerRef.current = null; };
+    return () => { tiles.remove(); };
   }, []);
 
   useEffect(() => {

@@ -31,10 +31,10 @@ export const SmouImport: React.FC<SmouImportProps> = ({ onDataLoaded }) => {
         setError("No s'han trobat trajectes de Bicing a Smou.");
       } else {
         if (unknownCosts > 0) {
-          alert(`Smou no ha pogut exportar ${unknownCosts} trajecte(s). S'han recuperat de la seva llista, però el cost original és desconegut i pot afectar la detecció del tipus de bici.`);
+          console.warn(`Cost original no disponible per a ${unknownCosts} trajecte(s) de Smou.`);
         }
         if (missingDetails > 0) {
-          alert(`No s'han pogut obtenir les estacions de ${missingDetails} trajecte(s). La resta de dades s'importaran igualment.`);
+          console.warn(`Detalls d'estacions no disponibles per a ${missingDetails} trajecte(s) de Smou.`);
         }
         onDataLoaded(contents, details);
       }
