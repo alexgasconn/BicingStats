@@ -4,16 +4,17 @@ import type { BicingTrip } from '../../types';
 import { calculateGeography } from '../../utils/geography';
 import { getStations } from '../../utils/stations';
 import type { Station } from '../../utils/stations';
+import { StationMap } from '../StationMap';
+import type { DetailSelection } from '../../utils/tripAnalysis';
 
 type MapMode = 'heat' | 'starts' | 'ends';
 
-export const GeographyView: React.FC<{ trips: BicingTrip[] }> = ({ trips }) => {
+export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection: DetailSelection) => void }> = ({ trips, onSelect }) => {
   const [stations, setStations] = useState<Station[]>([]);
   const [warning, setWarning] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<MapMode>('heat');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -31,23 +32,13 @@ export const GeographyView: React.FC<{ trips: BicingTrip[] }> = ({ trips }) => {
   }, [attempt]);
 
   const geo = useMemo(() => calculateGeography(trips, stations), [trips, stations]);
-  const ranked = geo.usage.filter(item => item.station);
-  const selected = geo.usage.find(item => item.id === selectedId);
-  const count = (item: typeof geo.usage[number]) => mode === 'starts' ? item.starts : mode === 'ends' ? item.ends : item.starts + item.ends;
-  const maxCount = Math.max(1, ...ranked.map(count));
-
-  const projection = useMemo(() => {
-    if (!stations.length) return null;
-    const minX = Math.min(...stations.map(s => s.lon * Math.cos(41.4 * Math.PI / 180)));
-    const maxX = Math.max(...stations.map(s => s.lon * Math.cos(41.4 * Math.PI / 180)));
-    const minY = Math.min(...stations.map(s => s.lat));
-    const maxY = Math.max(...stations.map(s => s.lat));
-    const scale = Math.min(900 / Math.max(maxX - minX, 0.001), 650 / Math.max(maxY - minY, 0.001));
-    return (s: Station) => ({
-      x: 500 + (s.lon * Math.cos(41.4 * Math.PI / 180) - (minX + maxX) / 2) * scale,
-      y: 375 - (s.lat - (minY + maxY) / 2) * scale,
-    });
-  }, [stations]);
+  const [search, setSearch] = useState('');
+  const matchingStations = geo.usage.filter(item => `${item.id} ${item.name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim()));
+  const matchingRoutes = geo.routes.filter(route => `${route.start} ${route.end}`.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim()));
+  const selectStation = (id: string) => {
+    const item = geo.usage.find(station => station.id === id);
+    if (item) onSelect({ kind: 'station', id, title: `Estació #${id} · ${item.name}` });
+  };
 
   const topStations = geo.usage.slice(0, 8).map(item => ({ name: `#${item.id}`, sortides: item.starts, arribades: item.ends }));
   const cards = [
@@ -63,7 +54,7 @@ export const GeographyView: React.FC<{ trips: BicingTrip[] }> = ({ trips }) => {
         <h2 className="text-2xl font-black text-gray-900">El teu mapa de Bicing</h2>
         <p className="mt-1 text-sm text-gray-500">Estacions, barris i trajectes del període seleccionat.</p>
       </div>
-      {!geo.withDetails && !loading && (
+      {!geo.usage.length && !loading && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           No hi ha estacions en aquests trajectes. Importa l'historial directament des de Smou: els fitxers normals no inclouen l'origen ni la destinació.
         </div>
@@ -81,7 +72,7 @@ export const GeographyView: React.FC<{ trips: BicingTrip[] }> = ({ trips }) => {
       <div className="rounded-2xl border border-gray-200 bg-white p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="text-lg font-bold">Mapa d'estacions</h3>
-            <p className="text-xs text-gray-500">Mapa esquemàtic de coordenades, sense carrers. Les dades del teu ús no surten del navegador.</p>
+            <p className="text-xs text-gray-500">Mapa de CARTO/OpenStreetMap. El proveïdor rep la teva IP i les zones consultades, no els trajectes.</p>
           </div>
           <div className="flex gap-1 rounded-lg bg-gray-100 p-1" aria-label="Mode del mapa">
             {([['heat', 'Calor'], ['starts', 'Sortides'], ['ends', 'Arribades']] as const).map(([value, label]) =>
@@ -89,27 +80,14 @@ export const GeographyView: React.FC<{ trips: BicingTrip[] }> = ({ trips }) => {
                 className={`rounded-md px-3 py-1 text-xs font-bold ${mode === value ? 'bg-white text-red-700 shadow' : 'text-gray-600'}`}>{label}</button>)}
           </div>
         </div>
-        {loading ? <p className="py-16 text-center text-sm text-gray-500">Carregant estacions…</p> : projection ? (
-          <svg viewBox="0 0 1000 750" className="mt-4 w-full rounded-xl bg-slate-50" role="img" aria-label="Mapa esquemàtic de les estacions de Bicing">
-            <defs><radialGradient id="station-heat"><stop offset="0%" stopColor="#dc2626" stopOpacity=".8" /><stop offset="45%" stopColor="#f97316" stopOpacity=".45" /><stop offset="100%" stopColor="#fbbf24" stopOpacity="0" /></radialGradient></defs>
-            {stations.map(station => { const p = projection(station); return <circle key={station.id} cx={p.x} cy={p.y} r="2" fill="#cbd5e1" />; })}
-            {ranked.filter(item => count(item) > 0).map(item => {
-              const p = projection(item.station!);
-              const n = count(item);
-              const radius = mode === 'heat' ? 16 + 34 * Math.sqrt(n / maxCount) : 5 + 15 * Math.sqrt(n / maxCount);
-              return <g key={item.id} tabIndex={0} role="button" aria-label={`${item.name}: ${item.starts} sortides, ${item.ends} arribades`}
-                onClick={() => setSelectedId(item.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setSelectedId(item.id); }} className="cursor-pointer">
-                <circle cx={p.x} cy={p.y} r={radius} fill={mode === 'heat' ? 'url(#station-heat)' : mode === 'starts' ? '#dc2626' : '#2563eb'} fillOpacity={mode === 'heat' ? 1 : .65} />
-                <circle cx={p.x} cy={p.y} r="3" fill="#7f1d1d" />
-                <title>{item.name}: {item.starts} sortides, {item.ends} arribades</title>
-              </g>;
-            })}
-          </svg>
-        ) : <p className="py-16 text-center text-sm text-gray-500">No hi ha coordenades disponibles.</p>}
-        <div aria-live="polite" className="mt-3 text-sm text-gray-600">
-          {selected ? <><strong>#{selected.id} {selected.name}</strong> · {selected.starts} sortides · {selected.ends} arribades{selected.station?.neighbourhood ? ` · ${selected.station.neighbourhood}` : ''}</> : 'Selecciona un punt per veure el detall de l’estació.'}
-        </div>
+        {loading ? <p className="py-16 text-center text-sm text-gray-500">Carregant estacions…</p> :
+          <StationMap stations={stations} usage={geo.usage} mode={mode} onSelect={selectStation} />}
+        <p className="mt-3 text-sm text-gray-600">Selecciona un punt o una estació de la llista per veure'n l'anàlisi.</p>
       </div>
+      <label className="block rounded-xl border border-gray-200 bg-white p-4 text-sm font-bold">
+        Cerca estacions i rutes
+        <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Nom o número d'estació" className="mt-2 block w-full rounded-lg border border-gray-300 p-2 font-normal" />
+      </label>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-gray-200 bg-white p-5">
           <h3 className="font-bold">Estacions més utilitzades</h3>
@@ -119,14 +97,15 @@ export const GeographyView: React.FC<{ trips: BicingTrip[] }> = ({ trips }) => {
               <Tooltip /><Bar dataKey="sortides" name="Sortides" fill="#dc2626" /><Bar dataKey="arribades" name="Arribades" fill="#2563eb" />
             </BarChart>
           </ResponsiveContainer></div> : <p className="mt-4 text-sm text-gray-500">Sense dades disponibles.</p>}
-          <ul className="mt-3 space-y-1 text-xs text-gray-600">{geo.usage.slice(0, 8).map(item =>
-            <li key={item.id}>#{item.id} {item.name}: {item.starts} sortides, {item.ends} arribades</li>)}</ul>
+          <ul className="mt-3 max-h-60 space-y-1 overflow-y-auto text-sm text-gray-600">{matchingStations.map(item =>
+            <li key={item.id}><button className="text-left hover:underline" onClick={() => selectStation(item.id)}>#{item.id} {item.name}: {item.starts} sortides, {item.ends} arribades</button></li>)}</ul>
         </div>
         <div className="rounded-2xl border border-gray-200 bg-white p-5">
           <h3 className="font-bold">Rutes més repetides</h3>
-          {geo.routes.length ? <ol className="mt-4 space-y-3">{geo.routes.slice(0, 8).map((route, index) =>
-            <li key={`${route.start}-${route.end}-${index}`} className="flex justify-between gap-3 border-b border-gray-100 pb-2 text-sm">
-              <span>{route.start} → {route.end}</span><strong className="whitespace-nowrap">{route.count} viatges</strong>
+          {matchingRoutes.length ? <ol className="mt-4 max-h-96 space-y-3 overflow-y-auto">{matchingRoutes.map(route =>
+            <li key={JSON.stringify([route.startId, route.endId])} className="border-b border-gray-100 pb-2 text-sm">
+              <button onClick={() => onSelect({ kind: 'route', startId: route.startId, endId: route.endId, title: `${route.start} → ${route.end}` })}
+                className="flex w-full justify-between gap-3 text-left hover:text-bicing hover:underline"><span>{route.start} → {route.end}</span><strong className="whitespace-nowrap">{route.count} viatges</strong></button>
             </li>)}</ol> : <p className="mt-4 text-sm text-gray-500">Sense dades disponibles.</p>}
         </div>
       </div>

@@ -10,6 +10,9 @@ import { EvolutionView } from './views/EvolutionView';
 import { BikesView } from './views/BikesView'; 
 import { TripsTableView } from './views/TripsTableView';
 import { GeographyView } from './views/GeographyView';
+import { TripAnalysis } from './TripAnalysis';
+import { selectDetailTrips } from '../utils/tripAnalysis';
+import type { DetailSelection } from '../utils/tripAnalysis';
 
 interface DashboardProps {
   trips: BicingTrip[];
@@ -63,6 +66,7 @@ const TARIFFS: Record<string, TariffRules> = {
 
 export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }) => {
   const [activeTab, setActiveTab] = useState<TabType>('wrapped');
+  const [detail, setDetail] = useState<DetailSelection | null>(null);
   const [selectedTariffKey, setSelectedTariffKey] = useState<string>('plana');
   const [storedTypes] = useState(() => {
     try {
@@ -224,6 +228,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
                 selectedTariff={selectedTariffKey}
                 tariffOptions={TARIFFS}
                 onTariffChange={setSelectedTariffKey}
+                onSelectDay={date => setDetail({ kind: 'day', date, title: `Dia ${date}` })}
             />
             )}
 
@@ -237,18 +242,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
             )}
 
             {activeTab === 'bikes' && (
-            <BikesView stats={stats} trips={allTrips} startDate={filterStart} endDate={filterEnd} />
+            <BikesView stats={stats} trips={allTrips} startDate={filterStart} endDate={filterEnd}
+              onSelectBike={id => setDetail({ kind: 'bike', id, title: `Bicicleta #${id}` })} />
             )}
 
             {activeTab === 'table' && (
             <TripsTableView trips={filteredTrips} tariff={currentTariff} bikeTypes={bikeTypes} />
             )}
             {activeTab === 'geography' && (
-            <GeographyView trips={filteredTrips} />
+            <GeographyView trips={filteredTrips} onSelect={setDetail} />
             )}
         </div>
 
       </div>
+      {detail && <TripAnalysis title={detail.title} trips={selectDetailTrips(filteredTrips, detail)} bikeTypes={bikeTypes}
+        stationId={detail.kind === 'station' ? detail.id : undefined} onClose={() => setDetail(null)} />}
     </div>
   );
 };

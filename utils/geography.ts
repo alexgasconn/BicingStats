@@ -12,7 +12,7 @@ export function straightLineKm(a: Station, b: Station): number {
 export function calculateGeography(trips: BicingTrip[], stations: Station[]) {
   const stationMap = new Map(stations.map(station => [station.id, station]));
   const usage = new Map<string, { id: string; name: string; starts: number; ends: number; station?: Station }>();
-  const routes = new Map<string, { start: string; end: string; count: number }>();
+  const routes = new Map<string, { startId: string; endId: string; start: string; end: string; count: number }>();
   const neighbourhoods = new Map<string, number>();
   let withDetails = 0, withCoordinates = 0, withHeights = 0, distance = 0, ascent = 0, descent = 0;
   const bump = (id: string, name: string | null, kind: 'starts' | 'ends') => {
@@ -26,13 +26,14 @@ export function calculateGeography(trips: BicingTrip[], stations: Station[]) {
   };
   for (const trip of trips) {
     const s = trip.stations;
-    if (!s?.startId || !s.endId) continue;
+    if (!s) continue;
+    if (s.startId) bump(s.startId, s.startName, 'starts');
+    if (s.endId) bump(s.endId, s.endName, 'ends');
+    if (!s.startId || !s.endId) continue;
     withDetails++;
     const a = stationMap.get(s.startId), b = stationMap.get(s.endId);
-    bump(s.startId, s.startName, 'starts');
-    bump(s.endId, s.endName, 'ends');
     const key = JSON.stringify([s.startId, s.endId]);
-    const route = routes.get(key) || { start: s.startName || a?.name || `Estació ${s.startId}`, end: s.endName || b?.name || `Estació ${s.endId}`, count: 0 };
+    const route = routes.get(key) || { startId: s.startId, endId: s.endId, start: s.startName || a?.name || `Estació ${s.startId}`, end: s.endName || b?.name || `Estació ${s.endId}`, count: 0 };
     route.count++;
     routes.set(key, route);
     if (!a || !b) continue;

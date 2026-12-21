@@ -18,14 +18,14 @@ test('calculates geographically covered trips, directed routes and station visit
     const trips: BicingTrip[] = [
       { ...base, id: '1', stations: detail('1', '2') }, { ...base, id: '2', stations: detail('1', '2') },
       { ...base, id: '3', stations: detail('2', '1') }, { ...base, id: '4', stations: detail('1', '999') },
-      { ...base, id: '5' },
+      { ...base, id: '5' }, { ...base, id: '6', stations: { ...detail('1', '2'), endId: null } },
     ];
     const geo = calculateGeography(trips, stations);
     assert.deepEqual([geo.withDetails, geo.withCoordinates, geo.withHeights], [4, 3, 3]);
     assert.deepEqual([geo.ascent, geo.descent], [40, 20]);
     assert.ok(Math.abs(geo.distance - straightLineKm(stations[0], stations[1]) * 3) < 1e-10);
     assert.deepEqual(geo.routes.map((route: { count: number }) => route.count), [2, 1, 1]);
-    assert.deepEqual(geo.usage.find((s: { id: string }) => s.id === '1')?.starts, 3);
+    assert.deepEqual(geo.usage.find((s: { id: string }) => s.id === '1')?.starts, 4);
     assert.throws(() => parseStationFeed({ data: { stations: [] } }));
   } finally {
     await server.close();

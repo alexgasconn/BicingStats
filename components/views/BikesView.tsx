@@ -17,6 +17,7 @@ interface BikesViewProps {
   trips: BicingTrip[];
   startDate: string;
   endDate: string;
+  onSelectBike: (id: string) => void;
 }
 
 const formatShortDate = (date: Date) => date.toLocaleDateString('ca-ES', { day: 'numeric', month: 'short', year: '2-digit' });
@@ -25,7 +26,7 @@ const formatFullDateTime = (date: Date) => date.toLocaleDateString('ca-ES', { da
 // --- SUB-COMPONENTS ---
 
 // 1. Detailed Profile Modal (VITAMINADA)
-const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () => void }> = ({ bike, stats, onClose }) => {
+const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; originalTrips: BicingTrip[]; onClose: () => void; onSelectBike: (id: string) => void }> = ({ bike, stats, originalTrips, onClose, onSelectBike }) => {
     // Derived Stats
     const totalDaysSpan = Math.max(1, Math.round((bike.lastUsed.getTime() - bike.firstUsed.getTime()) / (1000 * 3600 * 24)));
     const avgDuration = Math.round(bike.minutes / bike.count);
@@ -63,6 +64,7 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
     const favDay = dayNames[days.indexOf(maxDayVal)];
 
     const category = getBikeCategory(bike);
+    const originalCosts = new Map<string, number | null>(originalTrips.map(trip => [trip.id, trip.cost]));
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -115,6 +117,9 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                         </button>
                     </div>
+                    <button onClick={() => { onClose(); onSelectBike(bike.id); }} className="mb-6 rounded-lg bg-gray-900 px-4 py-2 text-sm font-bold text-white">
+                        Veure anàlisi completa i costos originals
+                    </button>
 
                     {/* Row 1: Comparison & Habits */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
@@ -172,7 +177,7 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
                                         <th className="p-3">Data</th>
                                         <th className="p-3 text-right">Hora</th>
                                         <th className="p-3 text-right">Minuts</th>
-                                        <th className="p-3 text-right">Cost</th>
+                                        <th className="p-3 text-right">Cost original</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -182,11 +187,7 @@ const BikeProfile: React.FC<{ bike: BikeStat; stats: BicingStats; onClose: () =>
                                             <td className="p-3 text-right text-gray-500">{trip.startDate.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</td>
                                             <td className="p-3 text-right font-bold text-gray-800">{trip.durationMinutes}'</td>
                                             <td className="p-3 text-right text-gray-500">
-                                                {trip.cost !== null && trip.cost > 0 ? (
-                                                    <span className="font-bold text-red-600">{trip.cost.toFixed(2)}€</span>
-                                                ) : (
-                                                    <span className="text-gray-300">-</span>
-                                                )}
+                                                {originalCosts.get(trip.id) == null ? 'N/D' : `${originalCosts.get(trip.id)!.toFixed(2)}€`}
                                             </td>
                                         </tr>
                                     ))}
@@ -379,7 +380,7 @@ const FleetMatrixModal: React.FC<{ stats: BicingStats; onClose: () => void }> = 
 
 // --- MAIN VIEW ---
 
-export const BikesView: React.FC<BikesViewProps> = ({ stats, trips, startDate, endDate }) => {
+export const BikesView: React.FC<BikesViewProps> = ({ stats, trips, startDate, endDate, onSelectBike }) => {
   const [searchId, setSearchId] = useState('');
   const [selectedBike, setSelectedBike] = useState<BikeStat | null>(null);
   const [showMatrix, setShowMatrix] = useState(false);
@@ -473,7 +474,7 @@ export const BikesView: React.FC<BikesViewProps> = ({ stats, trips, startDate, e
       </div>
 
       {/* MODALS */}
-      {selectedBike && <BikeProfile bike={selectedBike} stats={stats} onClose={() => setSelectedBike(null)} />}
+      {selectedBike && <BikeProfile bike={selectedBike} stats={stats} originalTrips={trips} onClose={() => setSelectedBike(null)} onSelectBike={onSelectBike} />}
       {showMatrix && <FleetMatrixModal stats={stats} onClose={() => setShowMatrix(false)} />}
 
       <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">

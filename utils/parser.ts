@@ -38,14 +38,16 @@ const parseDuration = (durStr: string): number => {
 };
 
 const parseCost = (costStr: string): number | null => {
-  if (!costStr) return 0;
+  if (!costStr || !costStr.trim()) return null;
   if (costStr.trim() === 'N/D') return null;
   let clean = costStr.replace(/[€\s]/g, '');
   if (clean.includes(',')) {
     clean = clean.replace(/\./g, ''); 
     clean = clean.replace(',', '.');
   }
-  return parseFloat(clean) || 0;
+  if (!clean) return null;
+  const cost = Number(clean);
+  return Number.isFinite(cost) ? cost : null;
 };
 
 export const parseCSV = (csvText: string): BicingTrip[] => {
@@ -121,7 +123,8 @@ export const parseCSV = (csvText: string): BicingTrip[] => {
   const idxBike = getIdx(['matricula', 'bike', 'bici id']);
   const idxDuration = getIdx(['unitats', 'durada', 'tiempo', 'time']); // Smou header: "Unitats"
   const originalCostIdx = getIdx(['cost original']);
-  const idxCost = originalCostIdx !== -1 ? originalCostIdx : getIdx(['import', 'cost']);
+  const idxCost = originalCostIdx !== -1 ? originalCostIdx : rawHeaders.findIndex(h =>
+    (h.includes('import') || h.includes('cost')) && !h.includes('calc'));
   const idxService = getIdx(['servei', 'service']);
   const idxLiquidacio = rawHeaders.findIndex(h => h.includes('liquidacio') || h === 'id');
   const idxOriginId = getIdx(['origen id']);
@@ -157,17 +160,18 @@ export const parseCSV = (csvText: string): BicingTrip[] => {
 
     const optional = (idx: number) => idx >= 0 && cols[idx] ? cols[idx] : null;
     const startId = optional(idxOriginId), endId = optional(idxDestinationId);
+    const bikeModel = optional(idxBikeModel), propulsionType = optional(idxPropulsion);
     trips.push({
       id: optional(idxLiquidacio) || `row-${i}`,
       startDate,
       endDate: endDate || startDate,
       bikeId: idxBike > -1 ? cols[idxBike] : '?',
       durationMinutes: duration,
-      cost: idxCost > -1 ? parseCost(cols[idxCost]) : 0,
+      cost: idxCost > -1 ? parseCost(cols[idxCost]) : null,
       service: 'Bicing',
-      ...(startId || endId ? { stations: {
+      ...(startId || endId || bikeModel || propulsionType ? { stations: {
         startId, endId, startName: optional(idxOriginName), endName: optional(idxDestinationName),
-        bikeModel: optional(idxBikeModel), propulsionType: optional(idxPropulsion),
+        bikeModel, propulsionType,
       } } : {})
     });
   }

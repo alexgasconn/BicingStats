@@ -7,7 +7,12 @@ const mergeDuplicates = (a: BicingTrip, b: BicingTrip): BicingTrip => {
   const preferred = costRank(b) > costRank(a) ? b : a;
   const other = preferred === b ? a : b;
   const stations = preferred.stations?.startId && preferred.stations.endId ? preferred.stations : other.stations || preferred.stations;
-  return stations ? { ...preferred, stations } : preferred;
+  const alternate = stations === preferred.stations ? other.stations : preferred.stations;
+  return stations ? { ...preferred, stations: {
+    ...stations,
+    bikeModel: stations.bikeModel ?? alternate?.bikeModel ?? null,
+    propulsionType: stations.propulsionType ?? alternate?.propulsionType ?? null,
+  } } : preferred;
 };
 
 export const deduplicateTrips = (trips: BicingTrip[]): BicingTrip[] => {

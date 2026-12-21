@@ -2,7 +2,7 @@ import bicingIds from '../data/bicing_ids';
 import type { BicingTrip } from '../types';
 
 export type BikeType = 'Elèctrica' | 'Mecànica';
-type Evidence = 'known' | 'electric-cost' | 'mechanical-cost' | 'ambiguous';
+type Evidence = 'smou-electric' | 'smou-mechanical' | 'known' | 'electric-cost' | 'mechanical-cost' | 'ambiguous';
 export type BikeTypes = Record<string, { type: BikeType; evidence: Evidence }>;
 
 const mechanicalIds = new Set(bicingIds.mecaniques.map(id => String(Number(id))));
@@ -28,11 +28,25 @@ const classifyCost = (trip: BicingTrip): Evidence => {
   return 'ambiguous';
 };
 
+const classifyDetail = (trip: BicingTrip): BikeTypes[string] | null => {
+  const model = trip.stations?.bikeModel?.trim().toUpperCase();
+  const propulsion = trip.stations?.propulsionType?.trim().toUpperCase();
+  if (model === 'BOOST' || propulsion?.includes('ELECTRIC')) {
+    return { type: 'Elèctrica', evidence: 'smou-electric' };
+  }
+  if (model === 'ICONIC' || model === 'FIT' || propulsion === 'HUMAN' || propulsion === 'MECHANICAL') {
+    return { type: 'Mecànica', evidence: 'smou-mechanical' };
+  }
+  return null;
+};
+
 const rank: Record<Evidence, number> = {
   ambiguous: 0,
   'mechanical-cost': 1,
   'electric-cost': 2,
   known: 3,
+  'smou-mechanical': 4,
+  'smou-electric': 5,
 };
 
 export const classifyBikes = (trips: BicingTrip[], saved: BikeTypes = {}): BikeTypes => {
@@ -42,14 +56,17 @@ export const classifyBikes = (trips: BicingTrip[], saved: BikeTypes = {}): BikeT
     if (!id) continue;
 
     let entry: BikeTypes[string];
-    if (electricIds.has(id)) entry = { type: 'Elèctrica', evidence: 'known' };
+    const detail = classifyDetail(trip);
+    if (detail) entry = detail;
+    else if (electricIds.has(id)) entry = { type: 'Elèctrica', evidence: 'known' };
     else if (mechanicalIds.has(id)) entry = { type: 'Mecànica', evidence: 'known' };
     else {
       const evidence = classifyCost(trip);
       entry = { type: evidence === 'mechanical-cost' ? 'Mecànica' : 'Elèctrica', evidence };
     }
 
-    if (!result[id] || rank[entry.evidence] > rank[result[id].evidence] || entry.evidence === 'known') {
+    if (!result[id] || rank[entry.evidence] > rank[result[id].evidence] ||
+        (entry.evidence === 'known' && result[id].evidence === 'known')) {
       result[id] = entry;
     }
   }
@@ -71,7 +88,8 @@ export const readBikeTypes = (storage: Pick<Storage, 'getItem'>): BikeTypes => {
     if (!value || typeof value !== 'object' || !('type' in value) || !('evidence' in value)) throw new Error('Dades de tipus de bici invàlides');
     const { type, evidence } = value;
     if (normalizeBikeId(id) !== id || (type !== 'Elèctrica' && type !== 'Mecànica') ||
-        (evidence !== 'known' && evidence !== 'electric-cost' && evidence !== 'mechanical-cost' && evidence !== 'ambiguous')) {
+        (evidence !== 'smou-electric' && evidence !== 'smou-mechanical' && evidence !== 'known' &&
+         evidence !== 'electric-cost' && evidence !== 'mechanical-cost' && evidence !== 'ambiguous')) {
       throw new Error('Dades de tipus de bici invàlides');
     }
     result[id] = { type, evidence };

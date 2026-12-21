@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 
 interface YearHeatmapProps {
   data: { date: string; isoDate?: string; count: number }[]; // date is formatted, isoDate is YYYY-MM-DD
+  onSelectDay?: (date: string) => void;
 }
 
 const MONTH_LABELS = ['Gen', 'Feb', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Des'];
@@ -10,9 +11,10 @@ const DAY_LABELS = ['', 'Dl', '', 'Dc', '', 'Dv', ''];
 interface SingleYearGridProps {
   year: number;
   data: Map<string, number>;
+  onSelectDay?: (date: string) => void;
 }
 
-const SingleYearGrid: React.FC<SingleYearGridProps> = ({ year, data }) => {
+const SingleYearGrid: React.FC<SingleYearGridProps> = ({ year, data, onSelectDay }) => {
     // Determine bounds for this specific year
     // We strictly want Jan 1 to Dec 31 for the "Wrapped" feel, or at least the range of data present.
     // Let's do full year to look nice and consistent like GitHub.
@@ -100,17 +102,21 @@ const SingleYearGrid: React.FC<SingleYearGridProps> = ({ year, data }) => {
                         {weeks.map((week, wIdx) => (
                             <div key={wIdx} className="flex flex-col gap-1 flex-1">
                                 {week.map((day) => (
-                                    <div 
+                                    <button
+                                        type="button"
                                         key={day.date}
+                                        disabled={!day.inRange || !day.count || !onSelectDay}
+                                        aria-label={`${day.date}: ${day.count} viatges`}
+                                        onClick={() => onSelectDay?.(day.date)}
                                         className={`h-3 w-3 rounded-sm ${day.inRange ? getColor(day.count) : 'opacity-0'} relative group transition-colors`}
                                     >
                                         {day.inRange && (
-                                            <div className="opacity-0 group-hover:opacity-100 absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 bg-gray-900 text-white text-xs py-1 px-2 rounded pointer-events-none whitespace-nowrap z-50 shadow-lg font-bold">
+                                            <span className="opacity-0 group-hover:opacity-100 absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 bg-gray-900 text-white text-xs py-1 px-2 rounded pointer-events-none whitespace-nowrap z-50 shadow-lg font-bold">
                                                 {day.obj.toLocaleDateString('ca-ES')} <br/>
                                                 <span className="text-red-300">{day.count} viatges</span>
-                                            </div>
+                                            </span>
                                         )}
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
                         ))}
@@ -121,7 +127,7 @@ const SingleYearGrid: React.FC<SingleYearGridProps> = ({ year, data }) => {
     )
 }
 
-export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data }) => {
+export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data, onSelectDay }) => {
   // Group data by year
   const yearsData = useMemo(() => {
     const map = new Map<number, Map<string, number>>();
@@ -151,7 +157,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({ data }) => {
       </h3>
       
       {yearsData.map(({ year, counts }) => (
-          <SingleYearGrid key={year} year={year} data={counts} />
+          <SingleYearGrid key={year} year={year} data={counts} onSelectDay={onSelectDay} />
       ))}
 
       <div className="flex items-center justify-end gap-2 text-xs text-gray-400 mt-4">

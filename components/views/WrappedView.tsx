@@ -16,6 +16,7 @@ interface WrappedViewProps {
   selectedTariff: string;
   tariffOptions: Record<string, Tariff>;
   onTariffChange: (key: string) => void;
+  onSelectDay: (date: string) => void;
 }
 
 const formatShortDate = (date: Date) => date.toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' });
@@ -27,7 +28,8 @@ export const WrappedView: React.FC<WrappedViewProps> = ({
     mechPct, 
     selectedTariff, 
     tariffOptions, 
-    onTariffChange 
+    onTariffChange,
+    onSelectDay
 }) => {
   const currentTariff = tariffOptions[selectedTariff] || { name: 'Desconegut', price: 0 };
 
@@ -68,7 +70,7 @@ export const WrappedView: React.FC<WrappedViewProps> = ({
 
       {/* 2. Year Heatmap */}
       <div className="animate-in fade-in slide-in-from-bottom-6 duration-700 delay-300">
-         <YearHeatmap data={stats.tripsByDate} />
+         <YearHeatmap data={stats.tripsByDate} onSelectDay={onSelectDay} />
       </div>
 
       {/* 3. Records Section (Moved from Details) */}
@@ -81,7 +83,7 @@ export const WrappedView: React.FC<WrappedViewProps> = ({
                       <div key={day.date} className="flex items-center justify-between border-b border-gray-50 last:border-0 pb-2 last:pb-0">
                           <div className="flex items-center gap-3">
                               <span className={`text-xs font-bold rounded px-1.5 py-0.5 ${idx === 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-500'}`}>{idx+1}</span>
-                              <span className="text-sm font-medium text-gray-700">{day.formattedDate}</span>
+                              <button onClick={() => onSelectDay(day.date)} className="text-left text-sm font-medium text-gray-700 hover:text-bicing hover:underline">{day.formattedDate}</button>
                           </div>
                           <div className="font-bold text-bicing">{day.count} <span className="text-xs text-gray-400 font-normal">viatges</span></div>
                       </div>
