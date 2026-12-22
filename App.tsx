@@ -92,18 +92,39 @@ const App: React.FC = () => {
                </p>
              </div>
              
-             <SmouImport onDataLoaded={handleDataLoaded} />
-             <FileUpload onDataLoaded={handleDataLoaded} />
-             <p className="mt-3 max-w-lg text-center text-xs text-gray-500">Els trajectes importats es desen en aquest navegador. Pots esborrar l'historial desat des d'aquesta pantalla.</p>
              {savedTrips && (
-               <div className="w-full max-w-lg mt-4 rounded-2xl border border-gray-200 bg-white p-5 text-sm">
-                 <p className="mb-3 text-gray-700">Hi ha {savedTrips.length} trajectes desats en aquest navegador.</p>
-                 <div className="flex flex-wrap gap-3">
-                   <button onClick={() => setTrips(savedTrips)} className="rounded-lg bg-gray-900 px-4 py-2 font-bold text-white">Obrir historial desat</button>
-                   <button onClick={handleDeleteHistory} className="rounded-lg border border-red-300 px-4 py-2 font-bold text-red-700">Esborrar historial desat</button>
+               <section aria-labelledby="saved-history-title" className="w-full max-w-5xl mb-8 rounded-2xl border-2 border-bicing bg-white p-6 shadow-lg">
+                 <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                   <div>
+                     <p className="mb-1 text-xs font-bold uppercase tracking-wide text-bicing">Ja tens dades desades</p>
+                     <h2 id="saved-history-title" className="text-xl font-bold text-gray-900">Continua amb el teu historial</h2>
+                     <p className="mt-2 text-sm text-gray-600">
+                       {savedTrips.length} trajectes disponibles en aquest navegador. No cal tornar a importar-los ni connectar amb Smou.
+                     </p>
+                   </div>
+                   <button onClick={() => setTrips(savedTrips)} className="shrink-0 rounded-full bg-bicing px-6 py-3 font-bold text-white hover:bg-red-700">
+                     Utilitzar les dades desades
+                   </button>
                  </div>
-               </div>
+                 <button onClick={handleDeleteHistory} className="mt-4 text-xs text-gray-500 underline hover:text-red-700">Esborrar l'historial d'aquest navegador</button>
+               </section>
              )}
+
+             <section aria-labelledby="import-options-title" className="w-full max-w-5xl">
+               <div className="mb-5 text-center">
+                 <h2 id="import-options-title" className="text-2xl font-bold text-gray-900">
+                   {savedTrips ? 'Vols importar dades de nou?' : 'Com vols carregar les teves dades?'}
+                 </h2>
+                 <p className="mt-2 text-sm text-gray-600">Tria la importació automàtica o puja els fitxers que ja tens.</p>
+               </div>
+               <div className="grid items-stretch gap-6 md:grid-cols-2">
+                 <SmouImport onDataLoaded={handleDataLoaded} />
+                 <FileUpload onDataLoaded={handleDataLoaded} />
+               </div>
+               <p className="mt-5 text-center text-xs text-gray-500">
+                 Les dades importades substitueixen l'historial desat en aquest navegador. La propera vegada, fes servir el botó «Utilitzar les dades desades».
+               </p>
+             </section>
              
              {/* INSTRUCTIONS SECTION */}
              <div className="mt-16 max-w-5xl w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-8 md:p-12">

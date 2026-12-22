@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { BicingTrip } from '../../types';
 import { calculateGeography } from '../../utils/geography';
+import type { MapRoute } from '../../utils/geography';
 import { getStations } from '../../utils/stations';
 import type { Station } from '../../utils/stations';
 import { StationMap } from '../StationMap';
 import type { DetailSelection } from '../../utils/tripAnalysis';
 
-type MapMode = 'heat' | 'starts' | 'ends';
+type MapMode = 'heat' | 'starts' | 'ends' | 'routes';
 
 export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection: DetailSelection) => void }> = ({ trips, onSelect }) => {
   const [stations, setStations] = useState<Station[]>([]);
@@ -15,6 +16,7 @@ export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<MapMode>('heat');
+  const [minimumTrips, setMinimumTrips] = useState(1);
 
   useEffect(() => {
     let active = true;
@@ -32,6 +34,9 @@ export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection
   }, [attempt]);
 
   const geo = useMemo(() => calculateGeography(trips, stations), [trips, stations]);
+  const maxRouteCount = Math.max(1, ...geo.mapRoutes.map(route => route.count));
+  const routeThreshold = Math.min(minimumTrips, maxRouteCount);
+  const visibleRoutes = useMemo(() => geo.mapRoutes.filter(route => route.count >= routeThreshold), [geo.mapRoutes, routeThreshold]);
   const [search, setSearch] = useState('');
   const matchingStations = geo.usage.filter(item => `${item.id} ${item.name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim()));
   const matchingRoutes = geo.routes.filter(route => `${route.start} ${route.end}`.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim()));
@@ -39,6 +44,9 @@ export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection
     const item = geo.usage.find(station => station.id === id);
     if (item) onSelect({ kind: 'station', id, title: `Estació #${id} · ${item.name}` });
   };
+  const selectRoute = (route: MapRoute) => onSelect({
+    kind: 'route', startId: route.startId, endId: route.endId, title: `${route.start} → ${route.end}`,
+  });
 
   const topStations = geo.usage.slice(0, 8).map(item => ({ name: `#${item.id}`, sortides: item.starts, arribades: item.ends }));
   const cards = [
@@ -71,18 +79,33 @@ export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection
       </div>
       <div className="rounded-2xl border border-gray-200 bg-white p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h3 className="text-lg font-bold">Mapa d'estacions</h3>
+          <div><h3 className="text-lg font-bold">Mapa d'estacions i rutes</h3>
             <p className="text-xs text-gray-500">Mapa de CARTO/OpenStreetMap. El proveïdor rep la teva IP i les zones consultades, no els trajectes.</p>
           </div>
-          <div className="flex gap-1 rounded-lg bg-gray-100 p-1" aria-label="Mode del mapa">
-            {([['heat', 'Calor'], ['starts', 'Sortides'], ['ends', 'Arribades']] as const).map(([value, label]) =>
+          <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1" aria-label="Mode del mapa">
+            {([['heat', 'Calor'], ['starts', 'Sortides'], ['ends', 'Arribades'], ['routes', 'Rutes']] as const).map(([value, label]) =>
               <button key={value} onClick={() => setMode(value)} aria-pressed={mode === value}
                 className={`rounded-md px-3 py-1 text-xs font-bold ${mode === value ? 'bg-white text-red-700 shadow' : 'text-gray-600'}`}>{label}</button>)}
           </div>
         </div>
+        {mode === 'routes' && !loading && <div className="mt-4 rounded-xl bg-gray-50 p-4">
+          <label htmlFor="route-minimum-trips" className="block text-sm font-bold text-gray-800">
+            Mostrar rutes amb almenys {routeThreshold} {routeThreshold === 1 ? 'viatge' : 'viatges'}
+          </label>
+          <input id="route-minimum-trips" type="range" min={1} max={maxRouteCount} step={1}
+            value={routeThreshold} disabled={maxRouteCount === 1}
+            onChange={event => setMinimumTrips(Number(event.target.value))}
+            className="mt-3 w-full accent-red-600" />
+          <div className="flex justify-between text-xs text-gray-500"><span>1</span><span>{maxRouteCount}</span></div>
+          <p className="mt-2 text-sm text-gray-600" aria-live="polite">{visibleRoutes.length} de {geo.mapRoutes.length} rutes visibles.</p>
+          <p className="mt-1 text-xs text-gray-500">Més viatges: línia més gruixuda i vermell més intens. Cada sentit es compta per separat; les línies dels dos sentits se superposen.</p>
+          <p className="mt-1 text-xs text-gray-500">Només es dibuixen rutes amb dues ubicacions conegudes i diferents, unides en línia recta.</p>
+          {!visibleRoutes.length && <p className="mt-2 text-sm text-amber-900">No hi ha rutes amb coordenades disponibles per dibuixar en aquest període.</p>}
+        </div>}
         {loading ? <p className="py-16 text-center text-sm text-gray-500">Carregant estacions…</p> :
-          <StationMap stations={stations} usage={geo.usage} mode={mode} onSelect={selectStation} />}
-        <p className="mt-3 text-sm text-gray-600">Selecciona un punt o una estació de la llista per veure'n l'anàlisi.</p>
+          <StationMap stations={stations} usage={geo.usage} routes={visibleRoutes} maxRouteCount={maxRouteCount}
+            mode={mode} onSelect={selectStation} onSelectRoute={selectRoute} />}
+        <p className="mt-3 text-sm text-gray-600">Selecciona {mode === 'routes' ? "una línia per veure els trajectes de la ruta, o una estació per veure'n l'anàlisi." : "un punt o una estació de la llista per veure'n l'anàlisi."}</p>
       </div>
       <label className="block rounded-xl border border-gray-200 bg-white p-4 text-sm font-bold">
         Cerca estacions i rutes

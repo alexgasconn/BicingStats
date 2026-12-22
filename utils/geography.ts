@@ -1,6 +1,16 @@
 import type { BicingTrip } from '../types';
 import type { Station } from './stations';
 
+export interface MapRoute {
+  startId: string;
+  endId: string;
+  start: string;
+  end: string;
+  count: number;
+  startStation: Station;
+  endStation: Station;
+}
+
 export function straightLineKm(a: Station, b: Station): number {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
@@ -46,9 +56,17 @@ export function calculateGeography(trips: BicingTrip[], stations: Station[]) {
       else descent -= difference;
     }
   }
+  const sortedRoutes = [...routes.values()].sort((a, b) => b.count - a.count);
+  const mapRoutes: MapRoute[] = sortedRoutes.flatMap(route => {
+    const startStation = stationMap.get(route.startId), endStation = stationMap.get(route.endId);
+    if (!startStation || !endStation ||
+        (startStation.lat === endStation.lat && startStation.lon === endStation.lon)) return [];
+    return [{ ...route, startStation, endStation }];
+  });
   return {
     usage: [...usage.values()].sort((a, b) => b.starts + b.ends - a.starts - a.ends),
-    routes: [...routes.values()].sort((a, b) => b.count - a.count),
+    routes: sortedRoutes,
+    mapRoutes,
     neighbourhoods: [...neighbourhoods].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
     withDetails, withCoordinates, withHeights, distance, ascent, descent,
   };

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Station } from '../utils/stations';
+import type { MapRoute } from '../utils/geography';
 
 type Usage = { id: string; name: string; starts: number; ends: number; station?: Station };
 const cartoKey = import.meta.env.VITE_CARTO_API_KEY?.trim() || '';
@@ -9,9 +10,12 @@ const cartoKey = import.meta.env.VITE_CARTO_API_KEY?.trim() || '';
 export const StationMap: React.FC<{
   stations: Station[];
   usage: Usage[];
-  mode: 'heat' | 'starts' | 'ends';
+  routes: MapRoute[];
+  maxRouteCount: number;
+  mode: 'heat' | 'starts' | 'ends' | 'routes';
   onSelect: (id: string) => void;
-}> = ({ stations, usage, mode, onSelect }) => {
+  onSelectRoute: (route: MapRoute) => void;
+}> = ({ stations, usage, routes, maxRouteCount, mode, onSelect, onSelectRoute }) => {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -47,6 +51,37 @@ export const StationMap: React.FC<{
         radius: 2, color: '#94a3b8', weight: 0, fillOpacity: 0.6, interactive: false,
       }).addTo(layer);
     }
+    if (mode === 'routes') {
+      for (const route of [...routes].sort((a, b) => a.count - b.count)) {
+        const intensity = maxRouteCount > 1 ? Math.sqrt((route.count - 1) / (maxRouteCount - 1)) : 0;
+        const line = L.polyline([
+          [route.startStation.lat, route.startStation.lon],
+          [route.endStation.lat, route.endStation.lon],
+        ], {
+          color: `hsl(${35 * (1 - intensity)}, 85%, ${65 - 30 * intensity}%)`,
+          weight: 2 + 8 * intensity, opacity: 0.75,
+        }).addTo(layer);
+        const label = document.createElement('span');
+        label.textContent = `${route.start} → ${route.end}: ${route.count} viatges`;
+        line.bindTooltip(label, { sticky: true });
+        line.on('click', () => onSelectRoute(route));
+      }
+      const endpoints = new Map<string, Station>();
+      routes.forEach(route => {
+        endpoints.set(route.startId, route.startStation);
+        endpoints.set(route.endId, route.endStation);
+      });
+      for (const [id, station] of endpoints) {
+        const marker = L.circleMarker([station.lat, station.lon], {
+          radius: 4, color: '#475569', weight: 1, fillColor: '#ffffff', fillOpacity: 1,
+        }).addTo(layer);
+        const label = document.createElement('span');
+        label.textContent = station.name;
+        marker.bindTooltip(label, { direction: 'top' });
+        marker.on('click', () => onSelect(id));
+      }
+      return;
+    }
     const value = (item: Usage) => mode === 'starts' ? item.starts : mode === 'ends' ? item.ends : item.starts + item.ends;
     const max = Math.max(1, ...usage.map(value));
     for (const item of usage) {
@@ -63,10 +98,10 @@ export const StationMap: React.FC<{
       marker.bindTooltip(label, { direction: 'top' });
       marker.on('click', () => onSelect(item.id));
     }
-  }, [stations, usage, mode, onSelect]);
+  }, [stations, usage, routes, maxRouteCount, mode, onSelect, onSelectRoute]);
 
   return <div className="mt-4">
     {tileError && <p role="alert" className="mb-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">No s'han pogut carregar algunes imatges del mapa. Comprova la connexió; les estacions continuen disponibles.</p>}
-    <div ref={container} className="z-0 h-[480px] w-full rounded-xl bg-slate-100" aria-label="Mapa de les estacions de Bicing" />
+    <div ref={container} className="z-0 h-[480px] w-full rounded-xl bg-slate-100" aria-label="Mapa de les estacions i rutes de Bicing" />
   </div>;
 };

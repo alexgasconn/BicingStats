@@ -109,8 +109,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded }) => {
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto">
-        <div className="flex flex-col items-center justify-center p-8 bg-white rounded-2xl shadow-xl border-2 border-dashed border-red-200 hover:border-red-500 transition-colors cursor-pointer group mb-6 relative overflow-hidden">
+    <div className="flex h-full w-full flex-col p-6 bg-white rounded-2xl shadow-xl border border-gray-200">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-bicing">Importació manual</p>
+        <h3 className="text-xl font-bold text-gray-800 mb-2">Puja els teus fitxers</h3>
+        <p className="mb-4 text-sm text-gray-600">Si ja tens els Excel o CSV de Smou, carrega'ls sense iniciar sessió.</p>
+        <div className="flex flex-1 flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-red-200 hover:border-red-500 transition-colors group mb-4 relative overflow-hidden">
         
         {loading && (
              <div className="absolute inset-0 bg-white/80 z-20 flex items-center justify-center backdrop-blur-sm">
@@ -131,7 +134,6 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded }) => {
                 </svg>
             </div>
         </div>
-        <h2 className="text-2xl font-bold text-gray-800 mb-2 text-center">Puja els teus fitxers</h2>
         <p className="text-gray-500 text-center mb-6 text-sm">
             Pots seleccionar <strong>múltiples fitxers</strong> (Excel o CSV) de cop. Nosaltres unificarem les dades.
         </p>
@@ -154,7 +156,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded }) => {
         </div>
 
         {/* Separator */}
-        <div className="relative flex py-2 items-center mb-6">
+        <div className="relative flex py-2 items-center mb-3">
             <div className="flex-grow border-t border-gray-300"></div>
             <span className="flex-shrink-0 mx-4 text-gray-400 text-xs font-bold uppercase">O si no tens dades</span>
             <div className="flex-grow border-t border-gray-300"></div>

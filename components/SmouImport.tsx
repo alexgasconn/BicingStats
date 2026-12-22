@@ -47,13 +47,14 @@ export const SmouImport: React.FC<SmouImportProps> = ({ onDataLoaded }) => {
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto mb-6 p-6 bg-white rounded-2xl shadow-xl border border-gray-200">
-      <h2 className="text-xl font-bold text-gray-800 mb-2">Connecta amb Smou</h2>
+    <div className="flex h-full w-full flex-col p-6 bg-white rounded-2xl shadow-xl border border-gray-200">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-bicing">Importació automàtica</p>
+      <h3 className="text-xl font-bold text-gray-800 mb-2">Connecta amb Smou</h3>
       <p className="text-sm text-gray-600 mb-4">
         Importa tot l'historial disponible des de l'inici de Bicing. Les credencials s'envien directament
         a Smou i no es desen; els trajectes es processen al navegador.
       </p>
-      <form onSubmit={submit} className="space-y-3">
+      <form onSubmit={submit} className="space-y-3 mt-auto">
         <label className="block text-sm font-medium text-gray-700">
           Correu electrònic
           <input name="email" type="email" required autoComplete="username" disabled={loading}
@@ -66,6 +67,7 @@ export const SmouImport: React.FC<SmouImportProps> = ({ onDataLoaded }) => {
         </label>
         <p className="text-xs text-gray-500">
           Es consulten els detalls de cada trajecte per obtenir-ne les estacions. L'historial es desarà en aquest navegador.
+          La importació completa pot trigar uns minuts; no cal repetir-la per consultar les dades desades.
           Es comparen intervals per detectar resultats incomplets, però Smou no garanteix que es puguin detectar tots.
         </p>
         <button type="submit" disabled={loading}
