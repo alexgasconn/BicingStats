@@ -1,37 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { BicingTrip } from '../../types';
 import { calculateGeography } from '../../utils/geography';
 import type { MapRoute } from '../../utils/geography';
-import { getStations } from '../../utils/stations';
-import type { Station } from '../../utils/stations';
+import { useStations } from '../../hooks/useStations';
 import { StationMap } from '../StationMap';
 import type { DetailSelection } from '../../utils/tripAnalysis';
 
 type MapMode = 'heat' | 'starts' | 'ends' | 'routes';
 
 export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection: DetailSelection) => void }> = ({ trips, onSelect }) => {
-  const [stations, setStations] = useState<Station[]>([]);
-  const [warning, setWarning] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
+  const { stations, warning, loading, retry } = useStations();
   const [mode, setMode] = useState<MapMode>('heat');
   const [minimumTrips, setMinimumTrips] = useState(1);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    getStations().then(result => {
-      if (active) {
-        setStations(result.stations);
-        setWarning(result.warning);
-      }
-    }).catch(error => {
-      console.error("No s'han pogut carregar les estacions", error);
-      if (active) setWarning("No s'ha pogut carregar el catàleg públic d'estacions; es mostren els noms disponibles als trajectes.");
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [attempt]);
 
   const geo = useMemo(() => calculateGeography(trips, stations), [trips, stations]);
   const maxRouteCount = Math.max(1, ...geo.mapRoutes.map(route => route.count));
@@ -68,7 +49,7 @@ export const GeographyView: React.FC<{ trips: BicingTrip[]; onSelect: (selection
         </div>
       )}
       {warning && <div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-        {warning} <button className="font-bold underline" onClick={() => setAttempt(value => value + 1)}>Torna-ho a provar</button>
+        {warning} <button className="font-bold underline" onClick={retry}>Torna-ho a provar</button>
       </div>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(card => <div key={card.label} className="rounded-2xl border border-gray-200 bg-white p-4">

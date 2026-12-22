@@ -10,6 +10,7 @@ import { EvolutionView } from './views/EvolutionView';
 import { BikesView } from './views/BikesView'; 
 import { TripsTableView } from './views/TripsTableView';
 import { GeographyView } from './views/GeographyView';
+import { StationsView } from './views/StationsView';
 import { TripAnalysis } from './TripAnalysis';
 import { selectDetailTrips } from '../utils/tripAnalysis';
 import type { DetailSelection } from '../utils/tripAnalysis';
@@ -19,7 +20,7 @@ interface DashboardProps {
   onReset: () => void;
 }
 
-type TabType = 'wrapped' | 'evolution' | 'bikes' | 'table' | 'geography';
+type TabType = 'wrapped' | 'evolution' | 'bikes' | 'table' | 'geography' | 'stations';
 
 const getLocalYMD = (d: Date) => {
   const y = d.getFullYear();
@@ -166,7 +167,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
             
             <div className="flex flex-col md:flex-row gap-3 w-full lg:w-auto">
                 {/* Navigation Tabs */}
-                <div className="bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm grid grid-cols-4 gap-1 w-full md:w-auto md:min-w-[320px]">
+                <div className="bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm grid grid-cols-5 gap-1 w-full md:w-auto md:min-w-[320px]">
                     <button 
                     onClick={() => setActiveTab('wrapped')} 
                     className={`px-2 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide transition-all flex items-center justify-center gap-2 ${activeTab === 'wrapped' ? 'bg-gray-900 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}
@@ -190,6 +191,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
                     className={`px-2 md:px-4 py-2 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide transition-all flex items-center justify-center gap-2 ${activeTab === 'geography' ? 'bg-gray-900 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}
                     >
                     <span>🗺️</span> <span className="hidden md:inline">Mapa</span>
+                    </button>
+                    <button
+                    onClick={() => setActiveTab('stations')}
+                    aria-label="Estacions"
+                    className={`px-2 md:px-4 py-2 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide transition-all flex items-center justify-center gap-2 ${activeTab === 'stations' ? 'bg-gray-900 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}
+                    >
+                    <span aria-hidden="true">📍</span> <span className="hidden md:inline">Estacions</span>
                     </button>
                 </div>
 
@@ -251,6 +259,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ trips: allTrips, onReset }
             )}
             {activeTab === 'geography' && (
             <GeographyView trips={filteredTrips} onSelect={setDetail} />
+            )}
+            {activeTab === 'stations' && (
+            <StationsView trips={allTrips} startDate={filterStart} endDate={filterEnd} onSelect={setDetail} />
             )}
         </div>
 
