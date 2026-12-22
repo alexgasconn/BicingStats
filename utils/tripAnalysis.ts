@@ -25,6 +25,28 @@ export function selectDetailTrips(trips: BicingTrip[], selection: DetailSelectio
   });
 }
 
+export function calculateStationBikeMatrix(trips: BicingTrip[], bikeTypes: BikeTypes, stationId: string) {
+  const matrix = {
+    starts: { mechanical: 0, electric: 0, unknown: 0 },
+    ends: { mechanical: 0, electric: 0, unknown: 0 },
+  };
+  for (const trip of trips) {
+    const bikeId = normalizeBikeId(trip.bikeId);
+    const type = bikeId ? getBikeType(bikeId, bikeTypes) : null;
+    if (trip.stations?.startId === stationId) {
+      if (type === 'Mecànica') matrix.starts.mechanical++;
+      else if (type === 'Elèctrica') matrix.starts.electric++;
+      else matrix.starts.unknown++;
+    }
+    if (trip.stations?.endId === stationId) {
+      if (type === 'Mecànica') matrix.ends.mechanical++;
+      else if (type === 'Elèctrica') matrix.ends.electric++;
+      else matrix.ends.unknown++;
+    }
+  }
+  return matrix;
+}
+
 export function analyzeTrips(trips: BicingTrip[], bikeTypes: BikeTypes, stationId?: string) {
   const hours = Array.from({ length: 24 }, (_, hour) => ({
     hour: `${String(hour).padStart(2, '0')}h`, count: 0, electric: 0, mechanical: 0, unknown: 0,

@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import type { BicingTrip } from '../types';
 import { getBikeType, normalizeBikeId } from '../utils/bikeTypes';
 import type { BikeTypes } from '../utils/bikeTypes';
-import { analyzeTrips } from '../utils/tripAnalysis';
+import { analyzeTrips, calculateStationBikeMatrix } from '../utils/tripAnalysis';
 import { calculateGeography } from '../utils/geography';
 import { getStations } from '../utils/stations';
 import type { Station } from '../utils/stations';
@@ -18,6 +18,10 @@ interface TripAnalysisProps {
 
 export const TripAnalysis: React.FC<TripAnalysisProps> = ({ title, trips, bikeTypes, stationId, onClose }) => {
   const analysis = useMemo(() => analyzeTrips(trips, bikeTypes, stationId), [trips, bikeTypes, stationId]);
+  const stationBikeMatrix = useMemo(
+    () => stationId ? calculateStationBikeMatrix(trips, bikeTypes, stationId) : null,
+    [trips, bikeTypes, stationId],
+  );
   const sorted = useMemo(() => [...trips].sort((a, b) => b.startDate.getTime() - a.startDate.getTime()), [trips]);
   const [stations, setStations] = useState<Station[]>([]);
   const [stationWarning, setStationWarning] = useState<string | null>(null);
@@ -64,6 +68,23 @@ export const TripAnalysis: React.FC<TripAnalysisProps> = ({ title, trips, bikeTy
             <div className="text-xs font-bold uppercase text-gray-500">{label}</div><div className="mt-1 text-lg font-black">{value}</div>
           </div>)}
         </div>
+        {stationBikeMatrix && <section className="mt-5">
+          <h3 className="font-bold">Moviments per tipus de bici</h3>
+          <div className="mt-2 overflow-hidden rounded-xl border border-gray-200">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 text-xs text-gray-500">
+                <tr><th className="p-3">Moviment</th><th className="p-3">Mecànica</th><th className="p-3">Elèctrica</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                <tr><th scope="row" className="p-3 font-semibold">Sortides</th><td className="p-3">{stationBikeMatrix.starts.mechanical}</td><td className="p-3">{stationBikeMatrix.starts.electric}</td></tr>
+                <tr><th scope="row" className="p-3 font-semibold">Arribades</th><td className="p-3">{stationBikeMatrix.ends.mechanical}</td><td className="p-3">{stationBikeMatrix.ends.electric}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          {(stationBikeMatrix.starts.unknown || stationBikeMatrix.ends.unknown) > 0 && <p className="mt-1 text-xs text-gray-500">
+            Tipus desconegut: {stationBikeMatrix.starts.unknown} sortides · {stationBikeMatrix.ends.unknown} arribades.
+          </p>}
+        </section>}
         <p className="mt-2 text-xs text-gray-500">Cost conegut en {analysis.knownCosts} de {trips.length} trajectes.
           {analysis.unknown > 0 && ` Tipus desconegut en ${analysis.unknown} trajectes sense ID vàlid.`}
           {stationId && ` ${analysis.starts} sortides i ${analysis.ends} arribades; un mateix trajecte pot comptar en ambdues.`}

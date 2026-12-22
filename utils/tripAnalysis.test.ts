@@ -7,7 +7,7 @@ import type { BicingTrip } from '../types.ts';
 test('selects bikes, local days, stations and directed routes and summarizes original costs', async () => {
   const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false }, appType: 'custom' });
   try {
-    const { selectDetailTrips, analyzeTrips } = await server.ssrLoadModule(path.join(process.cwd(), 'utils', 'tripAnalysis.ts'));
+    const { selectDetailTrips, analyzeTrips, calculateStationBikeMatrix } = await server.ssrLoadModule(path.join(process.cwd(), 'utils', 'tripAnalysis.ts'));
     const { classifyBikes } = await server.ssrLoadModule(path.join(process.cwd(), 'utils', 'bikeTypes.ts'));
     const station = (startId: string | null, endId: string | null) => ({
       startId, endId, startName: null, endName: null, bikeModel: null, propulsionType: null,
@@ -38,6 +38,14 @@ test('selects bikes, local days, stations and directed routes and summarizes ori
     assert.equal(summary.knownCosts, 2);
     assert.equal(summary.knownCost, 0.35);
     assert.deepEqual(summary.bikes, [{ id: '42', count: 2 }, { id: '1117', count: 1 }]);
+    const bikeTypes = {
+      '42': { type: 'Elèctrica', evidence: 'known' },
+      '1117': { type: 'Mecànica', evidence: 'known' },
+    } as const;
+    assert.deepEqual(calculateStationBikeMatrix(trips, bikeTypes, '1'), {
+      starts: { mechanical: 1, electric: 1, unknown: 1 },
+      ends: { mechanical: 1, electric: 1, unknown: 0 },
+    });
   } finally {
     await server.close();
   }
